@@ -101,6 +101,7 @@
   .meter.over > div { background: var(--warn); }
   .meter-label { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
   .meter-label.over { color: var(--warn); }
+  .flow-foot .over { color: var(--warn); }
 
   /* ---- signal flow ---- */
   .flow { padding: 16px 14px 12px; }
@@ -123,6 +124,10 @@
   .cell:hover .tile { transform: translateY(-1px); }
   .cell.sel .tile { box-shadow: 0 0 0 3px var(--bg), 0 0 0 5px var(--c), 0 0 18px -2px var(--c); }
   .cell.off .tile { border-style: dashed; opacity: .45; }
+  .cell.full .node { opacity: .3; border-style: dashed; color: transparent; }
+  .cell.full:hover .node { border-color: #3a3e45; width: 22px; height: 22px; }
+  .cell.taken, .cell.spare { visibility: hidden; }
+  .grid.dragging .cell.spare { visibility: visible; }
   .tile .stereo { position: absolute; bottom: 3px; right: 5px; font-size: 9px; font-weight: 700; color: var(--muted); }
   .tile .fs { position: absolute; top: -8px; right: -8px; background: var(--panel-3); border: 1px solid var(--line-2);
     color: var(--text); font-size: 9px; font-weight: 700; border-radius: 6px; padding: 1px 4px; }
@@ -262,8 +267,9 @@ const loadScript = src => new Promise((ok, fail) => {
 });
 
 // ---------- constants ----------
-// HX Effects only: one DSP, nine blocks on each of path A and path B of dsp0 (see docs/hxedit-preset-format.md)
-const SLOTS = 9;
+// HX Effects only: one DSP and nine places, shared by path A and path B as on the unit's screen: a place holds one
+// block, on either path (path A stores places 1-9, path B 12-20; docs/hxedit-preset-format.md, docs/amps-findings.md)
+const SLOTS = 9, BLOCK_LIMIT = 9;
 const DEVICES = {
   hfx: { label: "HX Effects", rows: 2 },
 };
@@ -506,6 +512,8 @@ function adoptState(saved) {
   if (state.rows.length === 1) state.rows.push(Array(SLOTS).fill(null));
   if (!BUILDS[state.build]) state.build = "full";
   state.rows = state.rows.map(r => Array.from({ length: SLOTS }, (_, i) => r[i] ? migrateBlock(r[i]) : null));
+  const moved = staggerRows();
+  if (moved) setTimeout(() => toast(`${moved} block${moved > 1 ? "s" : ""} moved along: each place holds one block, on path A or path B.`), 0);
   return true;
 }
 // A block saved by an older page: custom effects had their own ids and knobs named slotN; HX Edit spelled some knob
@@ -702,11 +710,12 @@ function renderHowto() {
           "this repo's firmware has are marked ★. Built it with real names? Tick ", el("em", {}, "Real names"),
           " so the list matches the unit (Mandarin Rocker shows as OrangeRockerverb). Search finds either name, and presets " +
           "work the same with it on or off."),
-        step("Pick a slot, then a model.", "Click an empty slot in path A or path B, then a model in the list on the left " +
+        step("Pick a place, then a model.", "Click an empty place on the line, then a model in the list on the left " +
           "(search it, or pick a category; ", el("em", {}, "Mono"), ", ", el("em", {}, "Stereo"), " and ", el("em", {}, "Legacy"),
-          " filter it the way the unit does)."),
+          " filter it the way the unit does). There are nine places, shared by both paths as on the unit: for a parallel path, " +
+          "drag a block below the line, or click ", el("em", {}, "↓ Path B"), " in its settings."),
         step("Set the knobs:", "click a block to open its settings below the paths. The ", el("em", {}, "DSP"), " meter shows the " +
-          "load of both paths together; a block that would take it over 100%, or a fourth amp or preamp, is refused."),
+          "load of both paths together; a block that would take it over 100%, a tenth block (nine places, shared by path A and path B), or a fourth amp or preamp, is refused."),
         step("Snapshots (optional):", "pick a snapshot and set which blocks are on and the knobs it changes."),
         step("Send to unit", "(Chrome or Edge, with HX Edit closed) and pick the slot. Keep 1A a preset you trust. ",
           el("em", {}, "Open from unit"), " brings in a preset that's already there; ", el("em", {}, "Save"), " and ",
@@ -844,8 +853,9 @@ function renderChain() {
   return el("section", { class: "panel flow", "aria-label": "Signal chain" },
     el("div", { class: "flow-scroll" }, (grid.append(wires, ...cells, ...handles), grid)),
     el("div", { class: "flow-foot" },
-      el("span", {}, `${state.rows.flat().filter(Boolean).length} blocks`),
-      el("span", {}, pathB ? "Path B (lower) runs in parallel:" : "Put a block on the lower line for a parallel path B:"),
+      el("span", { class: blockCount() >= BLOCK_LIMIT ? "over" : null, title: "The unit runs at most nine blocks per preset, path A and path B together" },
+        `${blockCount()}/${BLOCK_LIMIT} blocks`),
+      el("span", {}, pathB ? "Path B (lower) runs in parallel:" : "Drag a block below the line (or ↓ Path B in its settings) for a parallel path B:"),
       el("label", {}, "Split", splitSel), el("label", {}, "Merge", mergeSel),
       el("span", { class: "spacer" }),
       el("span", {}, "Drag blocks, and the split and merge points, to change the routing")));
@@ -902,17 +912,28 @@ function junction(kind, grid, bPath) {
 function renderSlot(b, r, s) {
   const sel = !state.sel.flow && state.sel.row === r && state.sel.slot === s;
   const m = b && byId[b.model];
+  const taken = !m && !!state.rows[1 - r][s];       // the place is used by the other path
+  // an empty place shows once, on path A as on the unit; its path B spot appears only while a block is dragged
+  const spare = !m && !taken && r === 1;
+  const full = !m && !taken && blockCount() >= BLOCK_LIMIT;   // an empty place can't take a block once the preset has nine
   const attrs = {
     id: `slot-${r}-${s}`,
-    class: "cell" + (sel ? " sel" : "") + (m && !b.enabled ? " off" : ""),
+    class: "cell" + (sel ? " sel" : "") + (m && !b.enabled ? " off" : "") + (full ? " full" : "") + (taken ? " taken" : "") + (spare ? " spare" : ""),
     style: `grid-column:${s + 2};grid-row:${r + 1};` + (m ? `--c:${COLORS[m.group]}` : ""),
-    title: m ? `${m.name}${b.enabled ? "" : " (bypassed)"}` : "Empty: pick a model to put here",
-    "aria-label": `${r ? "Path B" : "Path A"} slot ${s + 1}: ${m ? m.name + (b.enabled ? "" : ", bypassed") : "empty"}`,
+    title: m ? `${m.name}${b.enabled ? "" : " (bypassed)"}`
+      : taken ? `Place ${s + 1} is used on ${r ? "path A" : "path B"}`
+      : spare ? `Drop here to put the block on path B at place ${s + 1}`
+      : full ? `Empty: the preset has ${BLOCK_LIMIT} blocks, the most for both paths together; you can still drag a block here`
+      : "Empty: pick a model to put here",
+    "aria-label": `${r ? "Path B" : "Path A"} slot ${s + 1}: ${m ? m.name + (b.enabled ? "" : ", bypassed") : taken ? "used on the other path" : full ? "empty, preset full" : "empty"}`,
+    "aria-hidden": taken || spare ? "true" : null, tabindex: taken || spare ? "-1" : null,
     "aria-pressed": sel ? "true" : "false",
     draggable: m ? "true" : "false",
     onclick: () => { state.sel = { row: r, slot: s }; render(); },
     ondblclick: () => { if (b) toggleOn(b); },
-    ondragstart: e => { e.dataTransfer.setData("text/plain", `${r},${s}`); e.dataTransfer.effectAllowed = "move"; },
+    ondragstart: e => { e.dataTransfer.setData("text/plain", `${r},${s}`); e.dataTransfer.effectAllowed = "move";
+      const g = e.currentTarget.closest(".grid"); setTimeout(() => g && g.classList.add("dragging"), 0); },
+    ondragend: e => { const g = e.currentTarget.closest(".grid"); if (g) g.classList.remove("dragging"); },
     ondragover: e => { e.preventDefault(); e.currentTarget.classList.add("dragover"); },
     ondragleave: e => e.currentTarget.classList.remove("dragover"),
     ondrop: e => {
@@ -988,7 +1009,7 @@ function renderEditor() {
   if (!b) {
     panel.append(el("h2", {}, where), el("div", { class: "hint" },
       el("p", {}, "Empty slot. Pick a model on the left to put it here."),
-      el("p", {}, "Drag blocks to move them, between path A and path B too. Double-click a block to bypass it. ", el("kbd", {}, "Delete"), " removes the selected block; the arrow keys move around."),
+      el("p", {}, "Drag blocks to move them; drop one below the line to put it on path B. Double-click a block to bypass it. ", el("kbd", {}, "Delete"), " removes the selected block; ← → move around, ↓ ↑ move the selected block between the paths."),
       el("p", {}, "When you're done, Send to unit writes it straight to a preset slot over USB (Chrome or Edge, HX Edit closed). Save keeps everything in a file.")));
     return panel;
   }
@@ -1004,6 +1025,8 @@ function renderEditor() {
     head.append(el("button", { class: "pill", "aria-pressed": b.stereo ? "true" : "false",
       onclick: () => setStereo(b, !b.stereo) }, b.stereo ? "Stereo" : "Mono"));
   }
+  head.append(el("button", { class: "btn small", title: row ? "Move it up to path A, at the same place" : "Move it down to path B, the parallel path, at the same place (or drag it below the line)",
+    onclick: () => moveBlock(row, slot, 1 - row, slot) }, row ? "↑ Path A" : "↓ Path B"));
   head.append(
     el("button", { class: "btn small", title: "Back to the model's defaults", onclick: () => { state.rows[row][slot] = { ...newBlock(m), enabled: b.enabled, stereo: b.stereo, fs: b.fs, snap: b.snap, snapBypass: b.snapBypass, midiCC: b.midiCC }; render(); } }, "Reset"),
     el("button", { class: "btn small danger", onclick: () => removeSelected() }, "Remove"),
@@ -1171,6 +1194,9 @@ function toast(msg) {
 function fitProblem(b, row, slot) {
   const others = state.rows.flatMap((rw, r) => rw.filter((x, i) => x && !(r === row && i === slot)));
   const m = byId[b.model], before = presetLoad(others).load, after = presetLoad([...others, b]);
+  const twin = state.rows[1 - row] && state.rows[1 - row][slot];
+  if (twin) return `Place ${slot + 1} is taken by ${byId[twin.model] ? byId[twin.model].name : "a block"} on ${row ? "path A" : "path B"}: each place holds one block, on either path.`;
+  if (others.length >= BLOCK_LIMIT) return `The preset already has ${BLOCK_LIMIT} blocks, the unit's limit for both paths together. Remove or replace one.`;
   if (after.load > 100) {
     const need = after.load - before;
     return `Not enough DSP: ${m.name}${b.stereo ? " (stereo)" : ""} needs ≈ ${need.toFixed(1)}%` +
@@ -1209,10 +1235,15 @@ function setBuild(key) {
 function removeSelected() {
   if (state.sel.flow) return;
   const { row, slot } = state.sel;
-  if (state.rows[row][slot]) { changePathB(() => { state.rows[row][slot] = null; }); render(); }
+  if (state.rows[row][slot]) { changePathB(() => { state.rows[row][slot] = null; }); state.sel = { row: 0, slot }; render(); }
 }
 function moveBlock(fr, fs, tr, ts) {
   if (fr === tr && fs === ts) return;
+  // each place holds one block: the target's place on the other path must be empty, or be where the block came from
+  const clash = (r, c, from) => state.rows[1 - r][c] && !(1 - r === from[0] && c === from[1]);
+  if (clash(tr, ts, [fr, fs]) || (state.rows[tr][ts] && clash(fr, fs, [tr, ts]))) {
+    toast(`Each place holds one block, on path A or path B: place ${ts + 1} is taken.`); return;
+  }
   changePathB(() => {
     const a = state.rows[fr][fs];
     state.rows[fr][fs] = state.rows[tr][ts];
@@ -1220,6 +1251,28 @@ function moveBlock(fr, fs, tr, ts) {
   });
   state.sel = { row: tr, slot: ts };
   render();
+}
+const blockCount = () => state.rows.flat().filter(Boolean).length;
+// Rows from an older page or preset with blocks on both paths at one place: move blocks right until each place holds
+// one (keeping their order, path A first), and hug path B. -> how many blocks moved (0: the rows are untouched)
+function staggerRows() {
+  const [a, b] = state.rows;
+  if (!a.some((x, i) => x && b[i])) return 0;
+  const list = [];
+  for (let i = 0; i < SLOTS; i++) { if (a[i]) list.push([0, i, a[i]]); if (b[i]) list.push([1, i, b[i]]); }
+  if (list.length > SLOTS) return 0;     // over the limit anyway: leave them for the person to sort out
+  const rows = emptyRows(2);
+  let next = 0, moved = 0;
+  list.forEach(([r, i, x], k) => {
+    const c = Math.min(Math.max(next, i), SLOTS - (list.length - k));   // room left for the rest
+    if (c < 0) return;
+    if (c !== i) moved++;
+    rows[r][c] = x; next = c + 1;
+  });
+  state.rows = rows;
+  const sp = bSpan();
+  if (sp) { state.split = sp[0]; state.merge = sp[1]; }
+  return moved;
 }
 // Path B's tightest split/merge: before its first block, after its last (null when it has none)
 function bSpan() {
@@ -1360,9 +1413,11 @@ function importHlx(j, fileName) {
     }
     row[pos] = b;
   }
+  const moved = staggerRows();
   state.sel = { row: 0, slot: 0 };
   render();
   const notes = [];
+  if (moved) notes.push(`${moved} block${moved > 1 ? "s" : ""} moved along so each place holds one block`);
   if (otherDevice) notes.push("preset is from another device");
   if (skipped) notes.push(`${skipped} block${skipped > 1 ? "s" : ""} without room skipped`);
   if (unknown) notes.push(`${unknown} block${unknown > 1 ? "s" : ""} not in the ${BUILDS[state.build]} skipped`);
@@ -1503,8 +1558,9 @@ function loadFromBlob(blob) {
     state[kind + "Block"] = fb;
   }
   state.merge = Math.min(SLOTS + 1, Math.max(state.split + 1, where(mg, 17) || SLOTS + 1));
+  const moved = staggerRows();
   state.sel = { row: 0, slot: 0 };
-  return { skipped, unknown };
+  return { skipped, unknown, moved };
 }
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -1597,6 +1653,7 @@ async function unitPresets() {
       ui.cleanSig = editorSig();
       say(`${sw ? "Loaded" : "Opened"} ${slotLabel(n)} ${names.get(n)}${sw ? " on the unit and here" : " here (the unit stays where it is)"}.`);
       if (r.skipped) say(`${r.skipped} block(s) outside the two paths not shown.`);
+      if (r.moved) say(`${r.moved} block(s) moved along so each place holds one block (path A and path B share the nine places); Send to keep it that way.`);
       if (r.unknown) say(`${r.unknown} block(s) not in the ${BUILDS[state.build]}: change "Your unit runs" and open it again.`);
     } catch (e) {
       say("Stopped: " + e.message + usbHint(e));
@@ -1707,10 +1764,12 @@ document.addEventListener("keydown", e => {
   if (tag === "input" || tag === "select" || tag === "textarea") return;
   if (e.key === "Delete" || e.key === "Backspace") { e.preventDefault(); removeSelected(); }
   const { row, slot } = state.sel;
-  if (e.key === "ArrowRight" && slot < SLOTS - 1) { state.sel = { row, slot: slot + 1 }; render(); }
-  if (e.key === "ArrowLeft" && slot > 0) { state.sel = { row, slot: slot - 1 }; render(); }
-  if (e.key === "ArrowDown" && row < state.rows.length - 1) { e.preventDefault(); state.sel = { row: row + 1, slot }; render(); }
-  if (e.key === "ArrowUp" && row > 0) { e.preventDefault(); state.sel = { row: row - 1, slot }; render(); }
+  // left/right go to the next place (its block's path, else path A); up/down move the selected block between the paths
+  const placeAt = s => ({ row: state.rows[1][s] ? 1 : 0, slot: s });
+  if (e.key === "ArrowRight" && slot < SLOTS - 1) { state.sel = placeAt(slot + 1); render(); }
+  if (e.key === "ArrowLeft" && slot > 0) { state.sel = placeAt(slot - 1); render(); }
+  if (e.key === "ArrowDown" && row === 0 && state.rows[0][slot]) { e.preventDefault(); moveBlock(0, slot, 1, slot); }
+  if (e.key === "ArrowUp" && row === 1 && state.rows[1][slot]) { e.preventDefault(); moveBlock(1, slot, 0, slot); }
 });
 
 // ---------- start: the model data from this browser's store, else from the firmware file ----------
