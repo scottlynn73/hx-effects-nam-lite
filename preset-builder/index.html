@@ -255,6 +255,7 @@
 <script src="fw-reader.js?v=20261122b"></script>
 <script src="fw-catalog.js?v=20261127b"></script>
 <script src="real-names.js?v=20261127a"></script>
+<script src="fair-costs.js?v=20261201a"></script>
 <script>
 "use strict";
 // The setup page's files (flasher.js, firmware-core.js, the recipes): beside this page's folder on the website,
@@ -383,7 +384,8 @@ function buildModels(build) {
     const m = { id, name: g.display, group: g.group, amp: g.group === "Amp" || g.group === "Preamp",
                 mono: !!mono, stereo: !!stereo, fwNames: { mono, stereo }, btype: main.btype,
                 legacy: !!((mono && cat[mono].legacy) || (stereo && cat[stereo].legacy)),
-                load: mono ? cat[mono].cost / COST_PER_PERCENT : null, loadStereo: stereo ? cat[stereo].cost / COST_PER_PERCENT : null, params };
+                load: mono ? charge(mono, cat[mono]) / COST_PER_PERCENT : null,
+                loadStereo: stereo ? charge(stereo, cat[stereo]) / COST_PER_PERCENT : null, params };
     if (firstBuild && firstBuild !== "stock") m.fw = { build: firstBuild };
     // Real names (build.py --real-names): the unit shows the real gear's name; keep Line 6's for search
     const real = (window.REAL_NAMES || {})[m.name];
@@ -405,6 +407,12 @@ function buildModels(build) {
     m.name += ` (${/^(DL4|M13|M9|M5|FM4|MM4|DM4)/.test(tail) ? tail.match(/^[A-Z]+\d+/)[0] : (/_([A-Za-z]+)$/.exec(tail) || [0, "2"])[1]})`;
   }
   return out;
+}
+// Lower charges (build.py --dsp-opt --fair-costs): the charge the unit was given for a block the DSP rewrites made
+// lighter; only where the catalogue still has the stock charge, so a block a build changed keeps its own
+function charge(fwName, entry) {
+  const f = (window.FAIR_COSTS || {})[fwName];
+  return ui.fairCosts && f && f[0] === entry.cost ? f[1] : entry.cost;
 }
 function setModels(build) {
   MODELS = buildModels(build);
@@ -545,7 +553,8 @@ try {
 function save() {
   try {
     localStorage.setItem(STORE_KEY, JSON.stringify(state));
-    localStorage.setItem(STORE_KEY + "-ui", JSON.stringify({ group: ui.group, channel: ui.channel, realNames: !!ui.realNames }));
+    localStorage.setItem(STORE_KEY + "-ui", JSON.stringify({ group: ui.group, channel: ui.channel, realNames: !!ui.realNames,
+                                                         fairCosts: !!ui.fairCosts }));
     if (ui.irs) localStorage.setItem(STORE_KEY + "-irs", JSON.stringify(ui.irs));
   } catch (e) { /* ignore */ }
 }
@@ -795,6 +804,9 @@ function renderHeader() {
     el("label", { class: "fw-pick", title: "Built with Real names (build.py --real-names, or the setup page's Real names box)? The unit then shows the real gear's names (Mandarin Rocker as OrangeRockerverb): show the same here. Presets are the same either way." },
       el("input", { type: "checkbox", id: "realNames", checked: !!ui.realNames,
         onchange: e => { ui.realNames = e.target.checked; save(); setModels(state.build); render(); } }), "Real names"),
+    el("label", { class: "fw-pick", title: "Built with the DSP rewrites and lower charges (build.py --dsp-opt --fair-costs)? The unit then charges 61 blocks less (amps, preamps, drives, Hot Springs, 80A Flanger): count the same here, so presets that now fit aren't refused." },
+      el("input", { type: "checkbox", id: "fairCosts", checked: !!ui.fairCosts,
+        onchange: e => { ui.fairCosts = e.target.checked; save(); setModels(state.build); render(); } }), "Lower charges"),
     el("div", { class: "spacer" }),
     fileInput,
     el("div", { class: "btn-group" },
