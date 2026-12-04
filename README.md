@@ -105,6 +105,14 @@ Real names in the preset builder to match. A preset made before you switched kee
 trademarks of their owners, used only to say which gear each Line 6 model is based on; none of them is associated
 with or endorses this project or Line 6's models.
 
+**Master Volume** (test build, `build.py --master-vol`; not on the setup page yet): Global Settings → Ins/Outs gets
+a Master Volume knob, row 2 after Send/Retrn2. It sets the level of everything the unit outputs, for every preset,
+from 0 % to 100 % in 1 % steps (the HX Stomp's own master volume, which the HX Effects firmware has but never shows).
+Pressing the knob sets 100 %. The setting is kept through power cycles; if the saved value is missing or 0 %, the
+unit starts at 100 %, so it never starts silent. The percentage is the output gain: if the unit applies it linearly
+(not measured yet), 50 % is about −6 dB, 25 % about −12 dB, 10 % about −20 dB. For one preset quieter than the others, put a Gain or Volume block at the end of its
+chain instead.
+
 ## Limits
 
 - HX Edit can't edit NAM, the amps, the cabs or the effects ("code −8200"): use the unit or the preset builder. IR
@@ -153,7 +161,8 @@ Python 3.10+ and `make` with a C compiler (`xcode-select --install` on a Mac, `b
    ```
 4. **Build**: `python build.py nam`, `amps` or `full` (NAM + Amps + Effects), into `build/`. It takes a few
    minutes (the full one about ten) and prints the MD5 and the flash command. Add `--real-names` for the real gear
-   names (the file name then ends `_RealNames`). Flash only an image that ends `verified ALL OK`.
+   names (the file name then ends `_RealNames`), `--master-vol` for Master Volume in Global Settings (`_MasterVol`).
+   Flash only an image that ends `verified ALL OK`.
 5. **Back up** your presets and IRs in HX Edit, then close HX Edit.
 6. **Flash** with Line 6 Updater (**Choose File** → your image), or `python tools/flash.py flash build/<image>.hxf`
    (type `flash` to confirm; it waits for the unit to boot, about two minutes).

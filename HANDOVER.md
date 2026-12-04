@@ -458,7 +458,8 @@ README and page list; notes in build/briefs/release-notes-v1.2.0.md.
     bit-exact in ssim and the images' behaviour unchanged (rebuild and compare against the known MD5s where the
     bytes should not move). Hidden-model scan done 2026‑11‑17: no hidden effects beyond amps, preamps, cabs,
     harness/mic internals and sub-parts, so new sounds all need our own code.
-18. ~~**Master volume**~~ — dropped by the user (2026‑11‑17) after the findings below; don't pursue unless asked. (It worked in a test image; a Global Settings item was planned.) The HX Effects has
+18. **Master volume** — dropped 2026‑11‑17, taken up again 2026‑12‑04 as Part E1 (branch `master-volume`): built as
+    `build.py --master-vol` (tools/mastervol_patch.py); see "2026-12-04: Part E1, Master Volume" below. The HX Effects has
     the Stomp's App-model parameter `masterVolume` (HelixFx_App slot 46, 0..1, default 1.0), reached as **global
     parameter 157 (0x9d)**: its live record is at 0x2819eed8 (table 0x2819eda4, 44-byte records for global ids
     150..164; only 157 is used; record: model 0x1023, type 3, value at +8, slot 0x2e at +0x1c, default at +0x28).
@@ -1000,6 +1001,46 @@ memwin reads the ARM's memory, not the DSP's, and no DSP-to-ARM path is known.
   sounded like a stuck delay: give every test block a switch.) User: **all working** (2026-12-04); 4A-4D put back
   to New Preset, IDENTICAL. Setup page: "Lighter DSP (optional, new)" box for the full build (recipes
   recipe-full-dsp.bin / recipe-full-names-dsp.bin); preset builder: "Lower charges" box.
+
+## 2026-12-04: Part E1, Master Volume (branch `master-volume`; tested on the unit, works)
+
+User's choices: Global Settings > Ins/Outs, row 2 after Send/Retrn2, label "Master / Volume"; shown as 0..100 % in
+the firmware's own 1 % steps (linear gain; the dB table option was declined). Study (stock 3.80, Entry 0):
+- **Global Settings tables** (fsGlobalsView.c): rows per page 0x280a3f00 = 2 3 2 2 4 1 (Ins/Outs, Preferences,
+  Switches, Pedals, MIDI/Tempo, Displays); item lists, 3 a row, 0 = empty (Ins/Outs 0x280a3c30 = 2 3 4 | 5 0 0;
+  looked up by 0x28087ccc); 36 item records 0x280a3b9c (low half = global id), labels 0x280a3c60 (2 a item), ring
+  max/min 0x280a3da4/0x280a3e34, label style 0x280a3d80 (2 = two lines). Item 1 "Input / Pad" (id 0x1f, as Input
+  Level) is on no page. Draw 0x28087dd0: getter -> formatter 0x280a7544 (ids <= 0x87 only, else error -21) -> text;
+  ring = (v - min) / (max - min) x 33, a float's v = value x 10. Knob turn 0x28088634 is generic: range from
+  0x280e99a0 (ids 150..164: record + 0xc), step 0x280f71d0 -> 0x280f705c (display type; masterVolume has none) ->
+  0x280f6604 default: range <= 1 steps by range / 100, so 0.01. Knob press 0x28087d3c resets to the default (1.0).
+  A change of any global redraws its item if shown (0x280a3ab0).
+- **Saving**: the setter's 150..164 path (0x280e94b4) sets the DSP-globals dirty flag (0x2819f040 + 6) except for
+  157 (0x280e94c0). The tick 0x280e91e8 (every 300) -> 0x280e90d8 -> 0x280c6fcc(2) writes all 15 records as a
+  MessagePack array, so 157's live value is in the file whenever another DSP global is saved. Boot 0x280eaec0:
+  0x280ea9fc fills the table from the model defaults, the file is loaded, then 0x280c74d0 -> 0x280c744c (source 8)
+  re-applies 150..165 through getter + setter, 157 forced to 1.0; 0x280c7a28 (no file / factory) does the same after
+  0x280ea9fc. Then 0x280a6914: 157 = 0.0 (start-up mute, 0x280a6950, source 0), 157 = 1.0 (0x280a6afc, source 0).
+  Those are the only writers of 157 (scan of every #0x9d immediate). The Global Settings knob is source 1.
+- **The patch** (tools/mastervol_patch.py; any image, applied last): item 1 -> id 0x9d, labels "Master"/"Volume",
+  ring max 10, Ins/Outs list byte 4 = 1; four 4-byte call sites into a new Entry 0 segment at 0x29040000 (232
+  bytes; the amps segment is 0x29000000 + 0x53ac; 0x29040000 read over the memory window on a running unit: power-up
+  noise, so untouched): value text "NN%" for 157 (integer maths on the float's bits; other ids as stock), the save
+  flag for 157 only from source 1, the restore takes the saved value if it is a float 0.01..1.0 else 1.0 and keeps
+  it in a stash word, and the unmute writes the stash (starts at 1.0). Thumb-1 only (tools/thumb1.py gained the
+  encoders). Checks: only Entry 0 differs; outside its header only the 8 places (34 bytes) and the new segment;
+  the hooks run in unicorn: all 101 steps, rounding, NaN/inf/negative, the save decision by source, the restore
+  cases, registers kept.
+- **Test image**: `build.py full --quick --real-names --dsp-opt PATCH.json --fair-costs --master-vol` (the unit's
+  a9117f23 + this). To check on the unit: the item shows and turns, no zipper noise, the value survives a power
+  cycle and a preset change, factory reset gives 100 %, the other items unchanged, `memwin.py log` / `fault` clean
+  after boot; measure the taper (is 50 % -6 dB?). Not checked: whether HX Edit backups carry the DSP globals file; if a
+  restore writes it, the value still goes through the checked restore at the next boot.
+- **On the unit (2026-12-04)**: image 7a808734 (the a9117f23 build + `--master-vol`) flashed, booted in 118 s, no
+  fault. User: the volume changes and the value survives a power cycle. After that power cycle: no HardFault; the
+  stash at 0x29040000 read 0x3f0ccccd (0.55, the restored 55 %), and the live record 1.0 (turned back up since). Not
+  measured: the taper in dB; factory reset not tried.
+- Not done yet: E2 (switch combo) after E1 is merged; E3 (Global EQ study).
 
 ## Don'ts
 

@@ -3,7 +3,7 @@
 only an image that ends "ALL OK" should be flashed.
 
 usage: python3 build.py nam|amps|full [--quick] [--flat-tuner] [--cabs all|none] [--real-names] [--dsp-opt PATCH.json]
-                         [--fair-costs] [-- extra options for the builder]
+                         [--fair-costs] [--master-vol] [-- extra options for the builder]
 
   nam    NAM A2 Lite + Click                                   -> build/HX_Effects_v3.80.0_NAM.hxf
   amps   NAM A2 Lite + Click + 111 amps + 112 preamps + 41 cabs -> build/HX_Effects_v3.80.0_NAM_Amps.hxf
@@ -29,6 +29,10 @@ tools/dsp_opt/patch.json; not in this repo). tools/dsp_opt_apply.py checks it; t
 --fair-costs (a test build, with --dsp-opt only) lowers the DSP charge of 478 blocks the rewrites made lighter, by
 Phase 2's rule on the 2026-12-01 sweep (tools/fair_costs.py, checked: only those charges change); the file name
 then ends _FairCosts.
+--master-vol (a test build) adds Master Volume to Global Settings > Ins/Outs, row 2 after Send/Retrn2: the App
+model's masterVolume (global 157), 0..100 % in 1 % steps, saved and restored at power-up (a missing or bad saved
+value gives 100 %; tools/mastervol_patch.py, checked byte by byte and run in an ARM emulator); the file name then
+ends _MasterVol.
 Before the build, build_effects.py and build_click.py make the single NAM and Click images the verifiers
 compare against; --quick skips them when they already exist. Options after -- go to the builder, e.g.
 `python3 build.py full -- --with commander` (fewer effects) or `python3 build.py nam -- --nam-host ir`.
@@ -139,6 +143,14 @@ def main():
             sys.exit('\nbuild.py: the charge patch FAILED its check: do not flash it.')
         out = os.path.join(HERE, lines[-3].strip())
         final += '_FairCosts'
+    if '--master-vol' in argv:                       # Master Volume in Global Settings: tools/mastervol_patch.py
+        log = step(['tools/mastervol_patch.py', os.path.relpath(out, HERE)], quiet=True)
+        lines = log.splitlines()
+        print('\n'.join(lines[:-3]))
+        if 'ALL OK' not in lines[-1]:
+            sys.exit('\nbuild.py: the master volume patch FAILED its check: do not flash it.')
+        out = os.path.join(HERE, lines[-3].strip())
+        final += '_MasterVol'
     named = os.path.join(HERE, 'build', f'HX_Effects_v3.80.0_{final}.hxf')
     shutil.copyfile(out, named)
     out, rel = named, os.path.relpath(named, HERE)

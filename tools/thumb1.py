@@ -114,6 +114,88 @@ class Asm:
             return struct.pack('<HH', hi, lo)
         self._add(4, enc)
 
+    def lsls_i(self, rd, rm, imm):
+        self._low(rd, rm)
+        assert 0 <= imm <= 31
+        self._h(imm << 6 | rm << 3 | rd)
+
+    def lsrs_i(self, rd, rm, imm):              # imm 1..32 (32 encodes as 0)
+        self._low(rd, rm)
+        assert 1 <= imm <= 32
+        self._h(0x0800 | (imm & 31) << 6 | rm << 3 | rd)
+
+    def lsls_r(self, rdn, rm):
+        self._low(rdn, rm)
+        self._h(0x4080 | rm << 3 | rdn)
+
+    def lsrs_r(self, rdn, rm):
+        self._low(rdn, rm)
+        self._h(0x40C0 | rm << 3 | rdn)
+
+    def orrs(self, rdn, rm):
+        self._low(rdn, rm)
+        self._h(0x4300 | rm << 3 | rdn)
+
+    def muls(self, rdm, rn):                    # rdm = rn * rdm
+        self._low(rdm, rn)
+        self._h(0x4340 | rn << 3 | rdm)
+
+    def adds_r(self, rd, rn, rm):
+        self._low(rd, rn, rm)
+        self._h(0x1800 | rm << 6 | rn << 3 | rd)
+
+    def subs_r(self, rd, rn, rm):
+        self._low(rd, rn, rm)
+        self._h(0x1A00 | rm << 6 | rn << 3 | rd)
+
+    def adds_i(self, rdn, imm):
+        self._low(rdn)
+        assert 0 <= imm <= 255
+        self._h(0x3000 | rdn << 8 | imm)
+
+    def subs_i(self, rdn, imm):
+        self._low(rdn)
+        assert 0 <= imm <= 255
+        self._h(0x3800 | rdn << 8 | imm)
+
+    def strb(self, rt, rn, off=0):
+        self._low(rt, rn)
+        assert 0 <= off <= 31
+        self._h(0x7000 | off << 6 | rn << 3 | rt)
+
+    def ldrb(self, rt, rn, off=0):
+        self._low(rt, rn)
+        assert 0 <= off <= 31
+        self._h(0x7800 | off << 6 | rn << 3 | rt)
+
+    def ldr_sp(self, rt, off):
+        self._low(rt)
+        assert off % 4 == 0 and 0 <= off <= 1020
+        self._h(0x9800 | rt << 8 | off // 4)
+
+    def str_sp(self, rt, off):
+        self._low(rt)
+        assert off % 4 == 0 and 0 <= off <= 1020
+        self._h(0x9000 | rt << 8 | off // 4)
+
+    def sub_sp(self, imm):
+        assert imm % 4 == 0 and 0 <= imm <= 508
+        self._h(0xB080 | imm // 4)
+
+    def data(self, raw):                        # raw bytes, padded to a whole number of halfwords
+        raw = bytes(raw) + b'\0' * (len(raw) % 2)
+        self._add(len(raw), lambda pc, raw=raw: raw)
+
+    def add_sp(self, imm):
+        assert imm % 4 == 0 and 0 <= imm <= 508
+        self._h(0xB000 | imm // 4)
+
+    def mov(self, rd, rm):                      # mov rd, rm, any registers (sp = 13, lr = 14, ip = 12)
+        self._h(0x4600 | (rd & 8) << 4 | rm << 3 | (rd & 7))
+
+    def bx(self, rm):
+        self._h(0x4700 | rm << 3)
+
     def align4(self):
         if self.size % 4:
             self._h(0x46C0)                     # nop (mov r8, r8)
