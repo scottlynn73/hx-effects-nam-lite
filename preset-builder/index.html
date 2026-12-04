@@ -255,7 +255,7 @@
 <script src="fw-reader.js?v=20261122b"></script>
 <script src="fw-catalog.js?v=20261127b"></script>
 <script src="real-names.js?v=20261127a"></script>
-<script src="fair-costs.js?v=20261201a"></script>
+<script src="fair-costs.js?v=20261204a"></script>
 <script>
 "use strict";
 // The setup page's files (flasher.js, firmware-core.js, the recipes): beside this page's folder on the website,
@@ -804,7 +804,7 @@ function renderHeader() {
     el("label", { class: "fw-pick", title: "Built with Real names (build.py --real-names, or the setup page's Real names box)? The unit then shows the real gear's names (Mandarin Rocker as OrangeRockerverb): show the same here. Presets are the same either way." },
       el("input", { type: "checkbox", id: "realNames", checked: !!ui.realNames,
         onchange: e => { ui.realNames = e.target.checked; save(); setModels(state.build); render(); } }), "Real names"),
-    el("label", { class: "fw-pick", title: "Built with the DSP rewrites and lower charges (build.py --dsp-opt --fair-costs)? The unit then charges 61 blocks less (amps, preamps, drives, Hot Springs, 80A Flanger): count the same here, so presets that now fit aren't refused." },
+    el("label", { class: "fw-pick", title: "Built with the DSP rewrites and lower charges (build.py --dsp-opt --fair-costs)? The unit then charges 478 blocks less (most amps, preamps, cabs and drives, and many effects): count the same here, so presets that now fit aren't refused." },
       el("input", { type: "checkbox", id: "fairCosts", checked: !!ui.fairCosts,
         onchange: e => { ui.fairCosts = e.target.checked; save(); setModels(state.build); render(); } }), "Lower charges"),
     el("div", { class: "spacer" }),

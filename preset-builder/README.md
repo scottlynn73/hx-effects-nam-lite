@@ -49,7 +49,7 @@ Rocker. Search finds a model by either name. Presets are the same either way. Th
 written by `python tools/real_names.py --js` from the table in `tools/real_names.py`: don't edit it by hand.
 
 **Lower charges** (the box after Real names): for firmware built with the DSP rewrites and lower charges
-(`build.py --dsp-opt PATCH.json --fair-costs`), the page counts 61 blocks at the charge that image gives them (e.g.
+(`build.py --dsp-opt PATCH.json --fair-costs`), the page counts 478 blocks at the charge that image gives them (e.g.
 Fullerton Nrm 37.3 % → 25.7 %), so presets that now fit on the unit aren't refused. A block's charge changes only
 where the catalogue still has its stock one. The table is `fair-costs.js`, written by `python tools/fair_costs.py
 --js` from `tools/fair_costs.py`: don't edit it by hand.

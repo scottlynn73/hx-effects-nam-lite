@@ -331,6 +331,12 @@
         Scream 808 Ibanez TS808, 4x12 Uber V30 4x12 Bogner V30. Only the names change; your presets work either way
         (a preset made before keeps the footswitch labels saved in it until you reload the block). In the preset
         builder, tick its Real names box to match. <span id="namesWhy"></span></small></span></label>
+      <label><input type="checkbox" id="lighter"><span><b>Lighter DSP</b> (optional, new)
+        <small>Faster versions of Line 6's own DSP routines (amps, drives, reverbs and more), rewritten by nocaseguy to
+        give exactly the same output with fewer cycles: the same sound, about 14% less DSP. 478 blocks the rewrites made
+        lighter are also charged less, so more fit in a preset, e.g. three clean amps and two cabs, or four big drives
+        (Fullerton 37% → 26%, Tone Sovereign stereo 38% → 24%). Tested on one unit with presets filled to the new
+        limit. In the preset builder, tick its Lower charges box to match. <span id="lighterWhy"></span></small></span></label>
     </div>
 
     <div id="fwOffline" class="status bad" hidden>
@@ -653,7 +659,8 @@
       this page. GPL-3.0 sections 15 and 16 (no warranty, limitation of liability) also apply.</p>
     <span>Unofficial. Not affiliated with or endorsed by Line 6 or Yamaha Guitar Group. Neural Amp Modeler is the work
       of its own authors.</span>
-    <span>Based on <a href="https://github.com/nocaseguy/hx-stomp-nam-lite">hx-stomp-nam-lite</a>. GPL-3.0-or-later.
+    <span>Based on <a href="https://github.com/nocaseguy/hx-stomp-nam-lite">hx-stomp-nam-lite</a>; Lighter DSP ports its
+      bit-exact DSP rewrites by nocaseguy. GPL-3.0-or-later.
       <a href="https://github.com/scottlynn73/hx-effects-nam-lite">Source</a>.</span>
   </footer>
 </div>
@@ -675,21 +682,29 @@
   var $ = function (id) { return document.getElementById(id); };
   var STOCK_MD5 = "7c2ebdf1bffb6bcc5f89dda97f91e40c";
   var NAMES = { nam: "HX_Effects_v3.80.0_NAM.hxf", amps: "HX_Effects_v3.80.0_NAM_Amps.hxf", full: "HX_Effects_v3.80.0_NAM_Amps_Effects.hxf",
-                "amps-names": "HX_Effects_v3.80.0_NAM_Amps_RealNames.hxf", "full-names": "HX_Effects_v3.80.0_NAM_Amps_Effects_RealNames.hxf" };
-  var LABELS = { nam: "NAM only", amps: "NAM + Amps", full: "NAM + Amps + Effects", "amps-names": "NAM + Amps (real names)", "full-names": "NAM + Amps + Effects (real names)" };
+                "amps-names": "HX_Effects_v3.80.0_NAM_Amps_RealNames.hxf", "full-names": "HX_Effects_v3.80.0_NAM_Amps_Effects_RealNames.hxf",
+                "full-dsp": "HX_Effects_v3.80.0_NAM_Amps_Effects_DspOpt_FairCosts.hxf",
+                "full-names-dsp": "HX_Effects_v3.80.0_NAM_Amps_Effects_RealNames_DspOpt_FairCosts.hxf" };
+  var LABELS = { nam: "NAM only", amps: "NAM + Amps", full: "NAM + Amps + Effects", "amps-names": "NAM + Amps (real names)", "full-names": "NAM + Amps + Effects (real names)",
+                 "full-dsp": "NAM + Amps + Effects (lighter DSP)", "full-names-dsp": "NAM + Amps + Effects (real names, lighter DSP)" };
   // builds whose Real names version has been tested on a unit (recipe-<build>-names.bin)
   var REAL_NAMES_OK = { amps: true, full: true };
+  // builds whose Lighter DSP version (build.py --dsp-opt --fair-costs) has been tested on a unit (recipe-<build>-dsp.bin)
+  var LIGHTER_OK = { full: true };
   var OUT_NAME = NAMES.full, choice = "full";
   function picked() {
     var r = document.querySelector('input[name="build"]:checked'), b = r ? r.value : "full";
-    return b + ($("realNames").checked && REAL_NAMES_OK[b] ? "-names" : "");
+    return b + ($("realNames").checked && REAL_NAMES_OK[b] ? "-names" : "") + ($("lighter").checked && LIGHTER_OK[b] ? "-dsp" : "");
   }
   function namesState() {
     var r = document.querySelector('input[name="build"]:checked'), b = r ? r.value : "full", ok = !!REAL_NAMES_OK[b];
     $("realNames").disabled = !ok;
     $("namesWhy").textContent = ok ? "" : "(Not yet for " + LABELS[b] + ": that build hasn't been tested with real names.)";
+    var lok = !!LIGHTER_OK[b];
+    $("lighter").disabled = !lok;
+    $("lighterWhy").textContent = lok ? "" : "(Only for NAM + Amps + Effects so far: the other builds haven't been tested with it.)";
   }
-  Array.prototype.slice.call(document.querySelectorAll('input[name="build"], #realNames')).forEach(function (r) {
+  Array.prototype.slice.call(document.querySelectorAll('input[name="build"], #realNames, #lighter')).forEach(function (r) {
     r.addEventListener("change", function () {
       namesState();
       if (built && picked() !== choice) {
