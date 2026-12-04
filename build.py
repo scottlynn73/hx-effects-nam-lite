@@ -26,7 +26,7 @@ then ends _RealNames. Presets are unaffected: a preset stores its blocks by mode
 tools/dsp_opt_port.py ports to the HX Effects (43 groups: amps, distortion, shared kernels, ISA reverbs; proven in
 ssim by tools/dsp_opt_prove.py), from his patch list read as data (his repo, branch dsp-opt-patch-list,
 tools/dsp_opt/patch.json; not in this repo). tools/dsp_opt_apply.py checks it; the file name then ends _DspOpt.
---fair-costs (a test build, with --dsp-opt only) lowers the DSP charge of 61 blocks the rewrites made lighter, by
+--fair-costs (a test build, with --dsp-opt only) lowers the DSP charge of 478 blocks the rewrites made lighter, by
 Phase 2's rule on the 2026-12-01 sweep (tools/fair_costs.py, checked: only those charges change); the file name
 then ends _FairCosts.
 Before the build, build_effects.py and build_click.py make the single NAM and Click images the verifiers
