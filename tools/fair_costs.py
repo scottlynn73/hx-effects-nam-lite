@@ -11,10 +11,11 @@ Where the numbers come from (2026-12-01, HANDOVER "Phase 4 sweep"): the full swe
 (build/dsp_load/sweep-dspopt.jsonl) against the stock sweep (sweep-noise.jsonl), each model once with noise in. A
 model's worst reading over the base without the rewrites (sweep-noise plus sweep-corners, as Phase 2 used) less what
 its noise reading dropped by is its estimated worst now; Phase 2's rule then gives the charge: worst / 0.70, rounded
-up to 25 units, used only where the current charge is more than 5 points (375 units) above it, and never raised.
-Not checked at the corners (the user chose a play test instead): a knob setting heavier than the noise point could
-use more than its charge allows here. Our own blocks are left out (Garrrry Tank's slot, Xenomorph Fuzz mono, among
-them), and so is every model the sweep did not read.
+up to 25 units, wherever that is lower than the stock charge (never raised). The table, tools/fair_costs.json
+(model -> [stock charge, new charge]), holds every such model: 478 of the 678 the sweeps read. Not checked at the
+corners (the user chose play tests instead): a knob setting heavier than the noise point could use more than its
+charge allows here. Left out: the twelve models our builds take over (LEFT_OUT; the sweep read our code in some,
+and their charges are ours), and every model the sweep did not read.
 
 Checks, all before anything is written: every listed model has exactly one row in the table in use, holding its
 stock charge; the new charge is lower; read back, only Entry 0 differs, and in it only those charge words and the
@@ -25,6 +26,7 @@ usage: .venv/bin/python tools/fair_costs.py BASE.hxf      writes build/<base>_Fa
                                                            for the preset builder's Lower charges box)
 """
 import hashlib
+import json
 import os
 import struct
 import subprocess
@@ -37,40 +39,11 @@ STOCK = os.path.join(ROOT, 'firmware', 'HX_Effects_v3.80.0_0xd97239907.hxf')
 UNITS_A_POINT = 75
 
 # model -> (stock charge, new charge), in Table 1 units
-COSTS = {
-    'HD2_AmpBrit2203': (2800, 2325), 'HD2_AmpBritPlexiJump': (3092, 2700),
-    'HD2_AmpBritTremBrt': (2650, 2250), 'HD2_AmpBritTremJump': (2940, 2550),
-    'HD2_AmpBusyOneJump': (1400, 1000), 'HD2_AmpCaliIVR1': (2600, 2225),
-    'HD2_AmpCaliIVR2': (2600, 2225), 'HD2_AmpCaliTexasCh2': (2800, 2400),
-    'HD2_AmpDasBenzinLead': (3000, 2350), 'HD2_AmpEVPanamaBlue': (3000, 2600),
-    'HD2_AmpFullertonBrt': (2800, 1925), 'HD2_AmpFullertonNrm': (2800, 1925),
-    'HD2_AmpGSG100': (3100, 2650), 'HD2_AmpGermanXtraBlue': (2700, 2275),
-    'HD2_AmpGermanXtraRed': (2900, 2475), 'HD2_AmpGrammaticoBrt': (2925, 2050),
-    'HD2_AmpGrammaticoJump': (2925, 2450), 'HD2_AmpGrammaticoNrm': (2925, 2025),
-    'HD2_AmpLine6Elmsley': (3100, 2650), 'HD2_AmpLine6Oblivion': (2700, 2325),
-    'HD2_AmpLine6Voltage': (2550, 2150), 'HD2_AmpMandarinRocker': (2875, 2400),
-    'HD2_AmpMoonBrt': (2650, 2150), 'HD2_AmpMoonJump': (2850, 2425),
-    'HD2_AmpMoonNrm': (2650, 2225), 'HD2_AmpPVVitriolClean': (3100, 2725),
-    'HD2_AmpPVVitriolCrunch': (3700, 3125), 'HD2_AmpPVVitriolLead': (3700, 3175),
-    'HD2_AmpPlacaterDirty': (2800, 2125), 'HD2_AmpRevvGenPurple': (2900, 2400),
-    'HD2_AmpRevvGenRed': (2900, 2400), 'HD2_AmpSVT4Pro': (1650, 1275),
-    'HD2_AmpUSSuperVib': (2500, 2075), 'HD2_AmpVoltageQueen': (2610, 2225),
-    'HD2_DistAlpacaRougeStereo': (1450, 975), 'HD2_DistClawthornDriveStereo': (2575, 1850),
-    'HD2_DistDeezOneModStereo': (1639, 1100), 'HD2_DistHeirApparentStereo': (1500, 950),
-    'HD2_DistKWBStereo': (1505, 1025), 'HD2_DistLegendaryDriveStereo': (3100, 2400),
-    'HD2_DistPrizeDriveStereo': (2850, 2375), 'HD2_DistToneSovereignMono': (1500, 950),
-    'HD2_DistToneSovereignStereo': (2850, 1775), 'HD2_DistTriangleFuzzStereo': (1409, 925),
-    'HD2_DistVitalDistStereo': (3000, 2600), 'HD2_DistWringerFuzzMono': (1182, 800),
-    'HD2_DistXenomorphFuzzStereo': (1850, 1375), 'HD2_M1380AFlanger': (1700, 1050),
-    'HD2_PreampAgua51': (1889, 1475), 'HD2_PreampEVPanamaBlue': (2200, 1825),
-    'HD2_PreampEVPanamaRed': (2900, 2400), 'HD2_PreampGSG100': (2200, 1825),
-    'HD2_PreampLine6Kinetic': (2250, 1850), 'HD2_PreampLine6Oblivion': (2700, 2300),
-    'HD2_PreampLine6Voltage': (2550, 2150), 'HD2_PreampPlacaterDirty': (1850, 1375),
-    'HD2_PreampRevvGenPurple': (2000, 1625), 'HD2_PreampRevvGenRed': (2000, 1625),
-    'HD2_PreampSVT4Pro': (1635, 1075), 'HD2_ReverbHxSpringMono': (1600, 1200),
-    'HD2_ReverbHxSpringStereo': (1600, 1225),
-}
-LEFT_OUT = {'HD2_DistXenomorphFuzzMono'}    # Garrrry Tank's slot: the sweep read our kernel there
+COSTS = {k: tuple(v) for k, v in json.load(open(os.path.join(ROOT, 'tools', 'fair_costs.json'))).items()}
+# the stock blocks our builds take over (NAM, Click and the overlay effects): their charges are ours
+LEFT_OUT = {'HD2_DelayModChorusEchoMono', 'HD2_DistRegalBassDIMono', 'HD2_DistMegaphoneMono', 'HD2_PitchTwinHarmonyMono',
+            'HD2_DelaySweepEchoMono', 'HD2_DistTycoctaviaFuzzMono', 'HD2_DistBitcrusherMono', 'HD2_DM4OctaveFuzz',
+            'HD2_DistXenomorphFuzzMono', 'HD2_DistPocketFuzzMono', 'VIC_DelayRatchetMono', 'VIC_PitchBoctaverMono'}
 
 
 def live_table(e0):

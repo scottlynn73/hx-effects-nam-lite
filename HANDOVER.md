@@ -987,6 +987,19 @@ memwin reads the ARM's memory, not the DSP's, and no DSP-to-ARM path is known.
   was 9097). User, knobs up, footswitches, preset changes: **all working**. The unit runs 7fdd8fb4. The preset
   builder's catalog still has the stock charges. Old test presets 2A "Overlay Test 1" and 29A "Controls Test 2"
   cleared to New Preset at the user's request (copies were in the session scratchpad).
+- **Widened to 478 blocks (2026-12-01..04)**: at the user's request ("reduce whatever else we can") the threshold
+  went: every block whose fair charge (estimated worst / 0.70, rounded up to 25 units) is below its stock charge is
+  lowered, never raised: 478 of 678 (most amps, preamps, cabs and drives, many effects). Left out: the 12 takeover
+  hosts of our custom effects (`LEFT_OUT` in tools/fair_costs.py; the sweep read our kernels in those slots). The
+  table is data, `tools/fair_costs.json` {model: [stock, new]}; `fair_costs.py --js` writes the builder's
+  fair-costs.js. Image `build.py full --quick --real-names --dsp-opt PATCH.json --fair-costs`: **MD5
+  a9117f232425b362a7542bfa0d2a2164, verified ALL OK**, 478 charges read back. Flashed 2026-12-02, booted in 120 s.
+  Play test, all over the old limit: FC6 six mono drives (Legendary, Prize, Vital, Clawthorn, Deez One Mod, KWB),
+  FC7 delays and mods, FC8 amp rig, FC9 Red Squeeze + KWB + Placater Dirty + 4x12 Greenback25 + Euclidean + Hall.
+  (First versions had 8-9 blocks and only 6 switches, so the last blocks were always on and an Asheville Pattrn
+  sounded like a stuck delay: give every test block a switch.) User: **all working** (2026-12-04); 4A-4D put back
+  to New Preset, IDENTICAL. Setup page: "Lighter DSP (optional, new)" box for the full build (recipes
+  recipe-full-dsp.bin / recipe-full-names-dsp.bin); preset builder: "Lower charges" box.
 
 ## Don'ts
 
