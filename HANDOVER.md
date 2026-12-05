@@ -1106,6 +1106,66 @@ The Stomp's Global EQ is a stock Parametric EQ (Stereo) in a fixed App-graph slo
 2.3 %) but not the slot, the params, the bind/save code (its Global EQ save kind 0 writes one fixed byte) or the
 screen. Enabling it needs App-model surgery (blob format not decoded) plus app code; see the doc. Nothing built.
 
+## 2026-12-05: Global EQ port, stage 1 (branch `global-eq`; failed on the unit, replaced by the hidden EQ below)
+
+The user chose to copy the Stomp's design. Decoded (docs/global-eq-findings.md, `re/appgraph.py`): Blob 0's root
+member table is the DSP's top-level program (header words 10/11; members read and write numbered audio buffers,
+in run order); App slot word 4 and App tree tags are member + 1; App paths start with a tag. The Stomp's EQ sits
+after the bus read that feeds the main outputs, before Master Volume, and is switched in by two crossfade
+mixers. The user chose the same place on the Effects (before Master Volume).
+
+- **Stage 1** (`tools/globaleq_patch.py BASE.hxf` -> `<base>_GlobalEQ1.hxf`): the EQ graph `0x600018` inserted as
+  top-level member 67, reading buffers 2/3 (L/R after member 66's bus read) into new buffers 8/9 that nothing
+  reads yet; 26 slots, 163 App words renumbered +1; the new table goes in the stock composite table's unused place
+  (Blob 0 keeps its length: the full build leaves only 1,728 free words in its buffer). The EQ's filters have no
+  defaults of their own, so its output stays unheard until stage 2 sets its start-up values. Checks: the SHARC
+  loader model, a symbolic run of both programs (every old member reads the same signals), renumbering by member
+  id; three deliberately broken images were all caught.
+- Built on the unit's image d07ffeb3: `build/HX_Effects_v3.80.0_NAM_Amps_Effects_RealNames_DspOpt_FairCosts_MasterVol_Combo_GlobalEQ1.hxf`,
+  MD5 `8da2432c…`, ALL OK. Not in build.py yet.
+- **On the unit (2026-12-05): BOOT FAILURE.** Written fine, then "App enter", "Boot Failure -33", no USB. The last
+  -33 in this project was a DSP heap bound (Heap 6 end word off by one), so the likely cause is memory: the
+  top-level program's extra 130 DM / 58 PM and two more buffers. Not yet established. Recovered: > held at
+  power-on gives a blank screen = the NXP DFU loader (1fc9:000c); `flash.py flash <image> -y` works from there.
+  d07ffeb3 flashed back, BOOTED.
+- (Superseded.) Stage 2 would have been: two `0x84` mixers (dry / EQ, pid 1 / pid 2) and start-up values for the EQ from the EQ model's own
+  inits; stage 3: App parameters, save, Global Settings page.
+
+## 2026-12-05: Hidden Global EQ, test image 1 (branch `global-eq`; built, not flashed)
+
+The user chose the app-side EQ, hidden (outside the 9 block places). docs/global-eq-findings.md, "Hidden EQ: test
+image 1", has the decoding; in short:
+
+- No change to the DSP program, Entry 3 or Entry 4: only Entry 0. The app builds a Parametric EQ (Stereo) in the
+  never-used pool slot `fx.9` with its own DSP API calls, links it into `post.8` (the last position, after the
+  join) and enables that position. The app's records and its bookkeeping of `post.8` are untouched, so the app
+  doesn't know the EQ is there (its DSP meter doesn't count it, about 3 %).
+- Correction: the flow's "tenth record" room is the looper's record (block type 0x16 goes to flow+0x64d4), not a
+  spare. The EQ uses no app record.
+- `tools/hiddeneq_patch.py BASE.hxf` -> `<base>_HiddenEQ1.hxf`: one hook at 0x280f93f2 (the end of the DSP set-up,
+  where the stock code stores the context in the global 0x281a1708) into a new segment at 0x29042000 (400 bytes).
+  Fixed test setting: High Cut 1 kHz (clearly muffled), everything else the model's defaults (flat).
+  Progress for the memory window: `memwin.py peek 0x29042000 12` -> 'HEQ1', step (12 = all done), last result.
+- Built on d07ffeb3: `build/HX_Effects_v3.80.0_NAM_Amps_Effects_RealNames_DspOpt_FairCosts_MasterVol_Combo_HiddenEQ1.hxf`,
+  MD5 `4b13f75b…`, verified ALL OK (emulated against stand-ins for the DSP API: the 12 calls, a failure at each
+  step, no flows; four broken variants all caught). Not in build.py.
+- What the first flash should show: boots as before; every preset sounds muffled (the EQ is in), including after
+  preset changes; `memwin.py peek` reads step 12. A preset with nine blocks after the join takes `post.8` over (the
+  EQ is then gone until the next start-up). Recovery if it fails: > held at power-on (blank screen = DFU), then
+  `flash.py flash` d07ffeb3.
+- Not done: the settings page, saving the values, on/off, re-linking after a preset takes `post.8`, and lowering
+  the app's DSP budget by the EQ's cost.
+- **Image 1 on the unit (2026-12-05):** flashed (119 s), BOOTED, no HardFault; progress word step 5, result -21
+  (`ERROR_NOT_FOUND`): the DSP's create (0x1000a048) only takes a model on the slot's allowed list, and
+  `HD2_AppFxHarnessMono`'s modelSlot lists only mono models. Steps 1..4 ran, nothing was linked, sound unchanged.
+  (Lesson: `memwin.py log` empties the buffer as it reads; save its whole output, never just a tail.)
+- **Image 2** (`_HiddenEQ2`): the same with `HD2_AppFxHarnessStereo` (0xc5a; the app picks it for stereo models via
+  0x280f8858; fx.9 allows it; its modelSlot lists the EQ). The check now reads both allowed lists from Entry 3 (it
+  catches image 1's mistake). `..._Combo_HiddenEQ2.hxf`, MD5 `996bc51d…`, verified ALL OK.   **On the unit (2026-12-05):** flashed (119 s), BOOTED, no HardFault; progress word step 12 (all twelve calls
+  succeeded, the last returned 4); boot log as usual (the SD card error is normal: no card). User (2026-12-05):
+  "it sounds muffled and stays after preset changes". **The hidden EQ works.** Still untested: a preset with nine
+  blocks after the join (takes `post.8`), and whether a serial preset's blocks sit in pre or post.
+
 ## Don'ts
 
 - Don't change the MD5 check to force another firmware through; every offset above is for 3.80.0.
