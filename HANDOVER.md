@@ -14,8 +14,8 @@ Ins/Outs), the MODE + FS3 shortcut to it, and the Global EQ (five more Ins/Outs 
 
 Then, in every mode: tuner sharps, real names, DSP rewrites, lower charges, Master Volume, the combo, the Global EQ
 (each its own checked tool, see build.py). All three built with `build.py <mode> --quick` on 2026‑12‑05 on branch
-`global-eq` and verified ALL OK; `full` is byte for byte the image on the unit (flashed 2026‑12‑05, played: see
-"Global EQ" below); `nam` and `amps` are verified, not flashed.
+`global-eq` and verified ALL OK; all three flashed and played on 2026‑12‑05 (`full` first, see "Global EQ" below;
+then `nam`, then `amps`, user: "both work"). The unit now runs `amps` (`c5fc1600…`).
 
 **Earlier state (2026‑11‑17), kept for the recovery position below:** the three builds were then NAM + Click
 (`24b00640…`), + amps and preamps (`0dcbad07…`), + effects (`a27dfeda…`), without any of the above.
@@ -1202,8 +1202,9 @@ image 1", has the decoding; in short:
   builds (`tools/recipe.py make`; the page's firmware-core.js run under Node rebuilds all three MD5s from stock); the
   four variant recipes (-names, -dsp) removed; the Real names and Lighter DSP boxes replaced by an "Every build also
   includes" list (real names, Lighter DSP, Master Volume and its shortcut, Global EQ, tuner sharps). The verified
-  message says "tested on a real HX Effects" only for full (`PLAYED` in web/index.html); nam and amps say they passed
-  every check but haven't been played yet. Set `PLAYED` when they have.
+  message says "tested on a real HX Effects" for builds in `PLAYED` (web/index.html): all three since 2026‑12‑05,
+  when nam and amps were flashed and played after full (NAM + Amps boot: GLEQ step 9, no HardFault, all 15
+  DSP-global records with their infos). Remove a mode from `PLAYED` whenever its recipe changes until it is played again.
 - Not done: the settings page, saving the values, on/off, re-linking after a preset takes `post.8`, and lowering
   the app's DSP budget by the EQ's cost.
 - **Image 1 on the unit (2026-12-05):** flashed (119 s), BOOTED, no HardFault; progress word step 5, result -21
