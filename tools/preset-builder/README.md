@@ -43,12 +43,12 @@ High Cut, Early Reflections, Level, mic]}`, as a preset saved on the unit stores
 The cabs are listed under their names in the unit's Cabs menu (`CAB_MENU_NAMES` in `real-names.js`, from
 `tools/cab_list.py`): the firmware's model data names 1x12 Cali IV, 1x12 Cali EXT and both Del Sols "4x12 SoloLead EM".
 
-**Real names** (the box next to the firmware picker; ticked by default, as every `build.py` build has real names,
-and the setup page with its Real names box): the page shows the same names as the unit, e.g. OrangeRockerverb for Mandarin
+**Real names** (the box next to the firmware picker; ticked by default, as every build has real names, from
+the setup page or `build.py`): the page shows the same names as the unit, e.g. OrangeRockerverb for Mandarin
 Rocker. Search finds a model by either name. Presets are the same either way. The names come from `real-names.js`,
 written by `python tools/real_names.py --js` from the table in `tools/real_names.py`: don't edit it by hand.
 
-**Lower charges** (the box after Real names; ticked by default, as every `build.py` build has nocaseguy's DSP
+**Lower charges** (the box after Real names; ticked by default, as every build (setup page or `build.py`) has nocaseguy's DSP
 rewrites and the lower charges; untick it for stock firmware or an older image): the page counts 478 blocks at the charge that image gives them (e.g.
 Fullerton Nrm 37.3 % → 25.7 %), so presets that now fit on the unit aren't refused. A block's charge changes only
 where the catalogue still has its stock one. The table is `fair-costs.js`, written by `python tools/fair_costs.py

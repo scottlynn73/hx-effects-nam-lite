@@ -94,14 +94,14 @@ reading the unit's log.
 | Bam Crusher | Distortion → Mono (Bitcrusher) | Sequenced bit crusher with stutters |
 | Doom Chug | Distortion → Mono (Pocket Fuzz) | Low drone generator |
 
-**Real names** (in every `build.py` build; optional on the setup page for NAM + Amps and NAM + Amps + Effects):
+**Real names** (in every build, from the setup page or `build.py`):
 every block
 based on real gear shows that gear's name, as Line 6's HX Stomp 3.80 manual lists it in its "Based On" column:
 Mandarin Rocker becomes OrangeRockerverb, Scream 808 Ibanez TS808, 4x12 Uber V30 4x12 Bogner V30. Names stop at 16
 characters, the unit's limit. Where two blocks are based on the same gear (mostly a model and its Legacy version), the
 current one keeps the plain name and the other ends in B (Boss CE-1, Boss CE-1 B). Line 6 originals and this
-project's own effects keep their names. Only the names change, so presets work the same with or without it; tick
-Real names in the preset builder to match. A preset made before you switched keeps the names saved in it (its footswitch labels): reload the block, or open it in the preset builder with Real names ticked and send it back. The full table is in `tools/real_names.py`. The product names are
+project's own effects keep their names. Only the names change, so presets work the same with or without it; the
+preset builder's Real names box (ticked by default) matches. A preset made before you switched keeps the names saved in it (its footswitch labels): reload the block, or open it in the preset builder with Real names ticked and send it back. The full table is in `tools/real_names.py`. The product names are
 trademarks of their owners, used only to say which gear each Line 6 model is based on; none of them is associated
 with or endorses this project or Line 6's models.
 

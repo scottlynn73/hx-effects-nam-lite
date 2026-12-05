@@ -1,6 +1,6 @@
 // firmware-core.js - the setup page's firmware build: the user's stock HX Effects 3.80.0 .hxf plus web/recipe.bin
 // (tools/recipe.py) gives the tested build, byte for byte. Runs in the page's worker (firmware-worker.js) and in
-// Node (tests/test_web.py), with pako (zlib) and an MD5 function passed in.
+// Node (module.exports), with pako (zlib) and an MD5 function passed in.
 //
 // An .hxf is an IFF container: FORM <size> L6FF, then HEAD (payload size at 16, payload MD5 at 20), two dinf
 // regions and data (the zlib-compressed L6IA archive). The recipe rebuilds the archive from the stock one; the

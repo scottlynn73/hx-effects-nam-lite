@@ -1198,6 +1198,12 @@ image 1", has the decoding; in short:
   nocaseguy's list, now in the repo at the user's request), the lower charges, Master Volume, the combo and this
   Global EQ; no flags. `build.py full` reproduces `5cf8894c…`; nam `9288c8c6…`, amps `c5fc1600…`. The preset editor's
   Real names and Lower charges boxes are ticked by default (and switched on once for saved settings from before).
+- **Setup page** (2026‑12‑05): `web/recipe-nam.bin`, `recipe-amps.bin`, `recipe-full.bin` remade from these three
+  builds (`tools/recipe.py make`; the page's firmware-core.js run under Node rebuilds all three MD5s from stock); the
+  four variant recipes (-names, -dsp) removed; the Real names and Lighter DSP boxes replaced by an "Every build also
+  includes" list (real names, Lighter DSP, Master Volume and its shortcut, Global EQ, tuner sharps). The verified
+  message says "tested on a real HX Effects" only for full (`PLAYED` in web/index.html); nam and amps say they passed
+  every check but haven't been played yet. Set `PLAYED` when they have.
 - Not done: the settings page, saving the values, on/off, re-linking after a preset takes `post.8`, and lowering
   the app's DSP budget by the EQ's cost.
 - **Image 1 on the unit (2026-12-05):** flashed (119 s), BOOTED, no HardFault; progress word step 5, result -21
