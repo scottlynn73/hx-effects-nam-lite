@@ -1099,6 +1099,13 @@ Stock 3.80, Entry 0. User's choice (2026-12-04): MODE + FS3, MODE first only (no
 - **On the unit** (2026-12-05, d07ffeb3, flashed with tools/flash.py): booted in 119 s, no HardFault, state at
   0x29041000 zero after boot; the user ran the checks above: all work.
 
+## 2026-12-05: Part E3, Global EQ study (offline; docs/global-eq-findings.md)
+
+The Stomp's Global EQ is a stock Parametric EQ (Stereo) in a fixed App-graph slot (`GlobalEQ.unbal`, App params
+`enableGlobalEQ`, `applyEQ`). The Effects has the EQ block (same graph, routines, charge 252 / fair 175 = 3.4 % /
+2.3 %) but not the slot, the params, the bind/save code (its Global EQ save kind 0 writes one fixed byte) or the
+screen. Enabling it needs App-model surgery (blob format not decoded) plus app code; see the doc. Nothing built.
+
 ## Don'ts
 
 - Don't change the MD5 check to force another firmware through; every offset above is for 3.80.0.
