@@ -100,10 +100,71 @@ worked out first.
   write them into a Parametric EQ block in a fixed position whenever a preset loads. No App-graph surgery, but it
   uses a block slot and its DSP in every preset, and it changes what presets contain: not looked at further.
 
+## Porting the Stomp's design: what it takes (branch `global-eq`, 2026-12-05)
+
+User's choice (2026-12-05): copy the Stomp's design (a Global EQ slot in the App graph), not a spare block holder or
+a per-preset EQ block. Decoded offline on both units with `re/appgraph.py` (`python3 re/appgraph.py e|s
+check|slots|tree`; its sections check passes on both).
+
+### Three layers, all decoded
+
+1. **The top-level DSP program: Blob 0's header** (Entry 4 blob 0, the SHARC's graph library). Header word 10 is the
+   member count (Effects 115, Stomp 170), word 11 the offset of its member records (22 on both), the same 20-word
+   records as composite members (word 6 primitive or composite id, 0 = placeholder; words 13..15 DM / PM / SDRAM).
+   Members have **no edges**: each one reads and writes numbered audio buffers (word 7 inputs at word 8, word 9
+   outputs at word 10; words 11/12 its control values). So the graph is a program in member order with buffer
+   numbers, and a member's index is its identity everywhere else (below). Every preset runs inside it: `fx.0..15`
+   are its `0x600004` harness members, `pre.*` / `post.*` / `lower.*` / `upper.*` its placeholders.
+2. **The App model's slot table** (Entry 3, 32-byte entries from the App record's word 9): `{1, ptr, name index,
+   local id, member, 1, ptr2, model}`. Word 4 is a **member index in the top-level program** (above), word 7 the
+   model bound into it. Word 2 indexes Entry 3's string list.
+3. **The App blob** (Entry 4 blob 1): the ordinary model-blob layout that tools/patch_amp.py's `nam_host_blob`
+   documents: `{3, 2, T, nT, I, nI, P, sizeP, S, nS, N, nN}`, paths and values, node tree at T (4-word nodes
+   `{tag, composite id or -1, first child's offset, children}`), parameter map at P, parameter inits at N, pointer
+   fix-ups at I, child graphs at S. The root's children are the slots: each child's tag is its slot's member index.
+
+### What the Stomp's Global EQ is, in those terms
+
+At the output end of the Stomp's top-level program, after the bus read (`0x261a`) that carries the mix to the
+outputs:
+
+- member 93: composite `0x600012` (the Parametric EQ Stereo graph: 130 DM, 58 PM), reading buffers 5, 6;
+- member 94: a 1-in / 1-out placeholder, the `GlobalEQ.unbal` slot (model 1, the Parametric EQ);
+- then about 15 mixers (`0x84`), switches (`0x2a9b`), gains (`0x80`), sums (`0x2391`) and further placeholders,
+  which must be the on/off and `applyEQ` (1/4" or 1/4" + Send) routing.
+
+The Stomp's program is 55 members longer than the Effects'. Its output stage is laid out differently (tuner input
+on a member of its own, more output sinks), so it can't be copied over member for member. The Effects' output
+stage is members 63..88: post.8, the output sink, `output.0`, the tuner feed, then gain / mixer / placeholder members
+into the output sinks (`0x2aa8`, `0x2aaa`) and the tuner's filters (`0x102` x2) and pitch detector (`0x271d`).
+
+The ARM apps hold none of the slot or parameter names (`GlobalEQ.unbal`, `enableGlobalEQ`, `masterVolume`,
+`HD2Tuner` ...): they address slots and parameters by number, as Master Volume (global 157) showed.
+
+### The work, layer by layer
+
+1. **Blob 0, top-level program** (the riskiest part): add the EQ member(s) and their switching into the Effects'
+   output stage, with new buffer numbers. Inserting members renumbers every later member (`HD2Tuner`, `fx.0..15`,
+   looper, the modulators), which the slot table and the App blob refer to by number. The ARM app and the SHARC code
+   may hold some of those numbers too: not checked. Appending at the end avoids the renumbering, but whether member
+   order is run order (and so whether an EQ at the end can sit before the outputs) is not established. Blob 0 sits
+   in a fixed SHARC buffer, already enlarged for NAM.
+2. **App blob**: a root child for the new slot, the EQ's subtree, parameter-map entries and inits for
+   `enableGlobalEQ` / `applyEQ`, fix-ups.
+3. **Entry 3**: the slot table entry and the two App parameters with states; the App record's counts.
+4. **Entry 0, ARM app**: bind the EQ model into the slot at start-up (the Stomp's code for this not yet found), save
+   and restore the 12 values (the kind 0 save slot is there and empty), a Global EQ page in Global Settings, reset,
+   and an on/off.
+5. **Testing**: nothing above can be run offline end to end. A mistake in layer 1 or 2 silences or hangs the unit on
+   every preset, until it is flashed back.
+
+Estimate: several sessions of decoding and building, then a series of test flashes, with a real chance that layer 1
+turns out to need SHARC-side numbers we can't find. Much larger than E1 + E2.
+
 ## Not established
 
-- The App blob's format (node tree, parameter map, how `GlobalEQ.unbal` is bound to the EQ model). The +36 members
-  are counted, not decoded.
+- (Since decoded: the App blob's layout and how `GlobalEQ.unbal` maps to the top-level program; see the section
+  above. Not decoded: the meaning of the Stomp's switching members, member by member.)
 - Whether the Stomp runs one EQ or two (outs and send), and what "off" costs at run time.
 - How the Stomp's app binds the EQ into the slot and where it saves the 12 values. The Stomp's Entry 0 was searched
   for strings only.
