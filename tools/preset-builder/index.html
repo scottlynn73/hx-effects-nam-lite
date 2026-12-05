@@ -387,7 +387,7 @@ function buildModels(build) {
                 load: mono ? charge(mono, cat[mono]) / COST_PER_PERCENT : null,
                 loadStereo: stereo ? charge(stereo, cat[stereo]) / COST_PER_PERCENT : null, params };
     if (firstBuild && firstBuild !== "stock") m.fw = { build: firstBuild };
-    // Real names (build.py --real-names): the unit shows the real gear's name; keep Line 6's for search
+    // Real names (every build.py build): the unit shows the real gear's name; keep Line 6's for search
     const real = (window.REAL_NAMES || {})[m.name];
     if (real) m.line6Name = m.name;
     if (real && ui.realNames) m.name = real;
@@ -408,7 +408,7 @@ function buildModels(build) {
   }
   return out;
 }
-// Lower charges (build.py --dsp-opt --fair-costs): the charge the unit was given for a block the DSP rewrites made
+// Lower charges (every build.py build since 2026-12-05): the charge the unit was given for a block the DSP rewrites made
 // lighter; only where the catalogue still has the stock charge, so a block a build changed keeps its own
 function charge(fwName, entry) {
   const f = (window.FAIR_COSTS || {})[fwName];
@@ -512,7 +512,7 @@ const defaultFlow = kind => ({ model: "@" + kind, stereo: false, values: Object.
 const flowValues = kind => FLOW_PARAMS[kind].map(p => state[kind + "Block"].values[p.symbolicID] ?? p.default);
 let state = { name: "New Preset", device: "hfx", build: "full", rows: emptyRows(2), split: 1, merge: 10, snaps: defaultSnaps(),
   splitBlock: defaultFlow("split"), mergeBlock: defaultFlow("merge"), sel: { row: 0, slot: 0 } };
-let ui = { group: "Distortion", query: "" };
+let ui = { group: "Distortion", query: "", realNames: true, fairCosts: true };   // every build.py build has both (2026-12-05)
 // a saved page (browser storage or a file from Save file): true if it was usable
 function adoptState(saved) {
   if (!(saved && DEVICES[saved.device] && Array.isArray(saved.rows) && (saved.rows.length === 1 || saved.rows.length === 2))) return false;
@@ -548,13 +548,14 @@ const FILE_FORMAT = "hx-effects-preset-builder";
 try {
   const savedUi = JSON.parse(localStorage.getItem(STORE_KEY + "-ui") || "null");
   if (savedUi) ui = { ...ui, ...savedUi, query: "" };
+  if (savedUi && !savedUi.defaults2) { ui.realNames = true; ui.fairCosts = true; }   // saved before both became standard
   ui.irs = JSON.parse(localStorage.getItem(STORE_KEY + "-irs") || "null");
 } catch (e) { /* storage unavailable: start fresh */ }
 function save() {
   try {
     localStorage.setItem(STORE_KEY, JSON.stringify(state));
     localStorage.setItem(STORE_KEY + "-ui", JSON.stringify({ group: ui.group, channel: ui.channel, realNames: !!ui.realNames,
-                                                         fairCosts: !!ui.fairCosts }));
+                                                         fairCosts: !!ui.fairCosts, defaults2: true }));
     if (ui.irs) localStorage.setItem(STORE_KEY + "-irs", JSON.stringify(ui.irs));
   } catch (e) { /* ignore */ }
 }
@@ -801,10 +802,10 @@ function renderHeader() {
     el("label", { class: "fw-pick", for: "buildSel", title: "Pick the firmware your HX Effects actually runs: the page can't check it" }, "Your unit runs",
       el("select", { id: "buildSel", onchange: e => setBuild(e.target.value) },
         BUILD_ORDER.map(k => el("option", { value: k, selected: k === state.build }, (BUILDS[k] || k).replace(/ firmware$/, ""))))),
-    el("label", { class: "fw-pick", title: "Built with Real names (build.py --real-names, or the setup page's Real names box)? The unit then shows the real gear's names (Mandarin Rocker as OrangeRockerverb): show the same here. Presets are the same either way." },
+    el("label", { class: "fw-pick", title: "Real gear names (Mandarin Rocker as OrangeRockerverb), as every build.py build shows them (and the setup page with its Real names box). Untick for an image without them. Presets are the same either way." },
       el("input", { type: "checkbox", id: "realNames", checked: !!ui.realNames,
         onchange: e => { ui.realNames = e.target.checked; save(); setModels(state.build); render(); } }), "Real names"),
-    el("label", { class: "fw-pick", title: "Built with the DSP rewrites and lower charges (build.py --dsp-opt --fair-costs)? The unit then charges 478 blocks less (most amps, preamps, cabs and drives, and many effects): count the same here, so presets that now fit aren't refused." },
+    el("label", { class: "fw-pick", title: "Every build.py build has nocaseguy's faster DSP code and charges 478 blocks less (most amps, preamps, cabs and drives, and many effects): count the same here, so presets that fit aren't refused. Untick for stock firmware or an older image." },
       el("input", { type: "checkbox", id: "fairCosts", checked: !!ui.fairCosts,
         onchange: e => { ui.fairCosts = e.target.checked; save(); setModels(state.build); render(); } }), "Lower charges"),
     el("div", { class: "spacer" }),

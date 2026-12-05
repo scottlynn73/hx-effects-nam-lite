@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Real-world names: every block based on real gear is shown under that gear's name, e.g. Mandarin Rocker as
-"Orange Rockerverb" (build.py --real-names; off by default).
+"Orange Rockerverb" (in every build.py build since 2026-12-05).
 
 The unit shows a block's name from two places in Entry 0, and these are the only bytes changed:
   - its row in Table 2 (44-byte rows, bytes 4..19: the 16-character name the unit shows for a block in a preset);
@@ -8,7 +8,7 @@ The unit shows a block's name from two places in Entry 0, and these are the only
     16 characters).
 The same two places patch_amp.takeover_entry0_effects changes for Bolt, Rocket! and the rest, so this is how the
 unit already shows our own names. Presets store a block by its model and preset id, never by name, so they are
-not affected, and a build without --real-names loads them just the same.
+not affected, and a build without real names loads them just the same.
 
 A block is renamed only when the image still shows the Line 6 name the table expects. Blocks our builds have
 already renamed (Bolt, Rocket!, NAM A2 Lite, Click, ...) no longer show a Line 6 name, so they keep their names.
@@ -391,7 +391,7 @@ def write_js():
     names = {k: v for k, v in NAMES.items() if k != v}
     cabs = {m: d for m, _, _, d in STOMP_CABS}
     open(out, 'w').write('// real-names.js - written by tools/real_names.py --js. Do not edit by hand.\n'
-                         '// REAL_NAMES: Line 6 name -> the real gear\'s name, as build.py --real-names shows them on the unit (16\n'
+                         '// REAL_NAMES: Line 6 name -> the real gear\'s name, as every build.py build shows them on the unit (16\n'
                          '// characters at most). CAB_MENU_NAMES: each cab\'s name in the unit\'s Cabs menu (tools/cab_list.py): the\n'
                          '// firmware\'s model data gives 1x12 Cali IV, Cali EXT and both Del Sols the name "4x12 SoloLead EM".\n'
                          f'window.REAL_NAMES = {json.dumps(names, ensure_ascii=True, sort_keys=True)};\n'

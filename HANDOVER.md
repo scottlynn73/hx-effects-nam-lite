@@ -1,15 +1,24 @@
 # Handover: NAM A2 Lite on the Line 6 HX Effects
 
-Working state as of 2026‑11‑17 (first written 2026‑11‑01). `python3 build.py nam|amps|full` builds, verifies
+Working state as of 2026‑12‑05 (first written 2026‑11‑01). `python3 build.py nam|amps|full` builds, verifies
 and prints the MD5 of one of three images, each with NAM on the mono Regal Bass DI and Click on the mono
-Mod/Chorus Echo:
+Mod/Chorus Echo. **Since 2026‑12‑05 every flavour also always has**, with no flags: real gear names, nocaseguy's
+DSP rewrites (patch list in `tools/dsp_opt/patch.json`) and the lower charges, Master Volume (Global Settings >
+Ins/Outs), the MODE + FS3 shortcut to it, and the Global EQ (five more Ins/Outs screens), plus the tuner sharps:
 
 | Mode | Contents | Pipeline | Output | MD5 |
 |---|---|---|---|---|
-| `nam` | NAM + Click | `build_nam_click.py --nam-host regal` | `build/HX_Effects_v3.80.0_NAM.hxf` | `24b00640…` |
-| `amps` | + Line 6's 111 HX Stomp amps (Distortion → Amps) and 112 preamps (EQ → Preamps) | the above, then `build_amps.py --set all --preamps all --base-file …` | `…_NAM_Amps.hxf` | `0dcbad07…` |
-| `full` | + Geiger, Commander, Corrupt, Ottobit, Doom Chug | `build_all.py`, then `build_amps.py` | `…_NAM_Amps_Effects.hxf` | `a27dfeda…` |
+| `nam` | NAM + Click | `build_nam_click.py --nam-host regal` | `build/HX_Effects_v3.80.0_NAM.hxf` | `9288c8c6…` |
+| `amps` | + Line 6's 111 HX Stomp amps (Distortion → Amps), 112 preamps (EQ → Preamps), 41 cabs | the above, then `build_amps.py --set all --preamps all --cabs all --base-file …` | `…_NAM_Amps.hxf` | `c5fc1600…` |
+| `full` | + the effects (Geiger, Commander, Corrupt, Ottobit, Doom Chug, Drum Chapel, …) | `build_all.py`, then `build_amps.py` | `…_NAM_Amps_Effects.hxf` | `5cf8894c…` |
 
+Then, in every mode: tuner sharps, real names, DSP rewrites, lower charges, Master Volume, the combo, the Global EQ
+(each its own checked tool, see build.py). All three built with `build.py <mode> --quick` on 2026‑12‑05 on branch
+`global-eq` and verified ALL OK; `full` is byte for byte the image on the unit (flashed 2026‑12‑05, played: see
+"Global EQ" below); `nam` and `amps` are verified, not flashed.
+
+**Earlier state (2026‑11‑17), kept for the recovery position below:** the three builds were then NAM + Click
+(`24b00640…`), + amps and preamps (`0dcbad07…`), + effects (`a27dfeda…`), without any of the above.
 All three were played on the unit on 2026‑11‑17 (amps and full first without preamps, `e2162bca…` / `edd48969…`,
 kept as the recovery position below; then full + preamps, `a27dfeda…`, which is what's on the unit now; the
 `amps` + preamps image `0dcbad07…` is verified but was not flashed). The MD5s above are for build.py's output,
@@ -458,8 +467,10 @@ README and page list; notes in build/briefs/release-notes-v1.2.0.md.
     bit-exact in ssim and the images' behaviour unchanged (rebuild and compare against the known MD5s where the
     bytes should not move). Hidden-model scan done 2026‑11‑17: no hidden effects beyond amps, preamps, cabs,
     harness/mic internals and sub-parts, so new sounds all need our own code.
-18. **Master volume** — dropped 2026‑11‑17, taken up again 2026‑12‑04 as Part E1 (branch `master-volume`): built as
-    `build.py --master-vol` (tools/mastervol_patch.py); see "2026-12-04: Part E1, Master Volume" below. The HX Effects has
+18. **Master volume** — dropped 2026‑11‑17, taken up again 2026‑12‑04 as Part E1 (branch `master-volume`), and **done**:
+    in every build since 2026‑12‑05 (tools/mastervol_patch.py, with the MODE + FS3 shortcut tools/mvcombo_patch.py
+    and the Global EQ tools/globaleq_settings_patch.py, which shares its records); see "2026-12-04: Part E1, Master
+    Volume" and "Global EQ" below. (The notes that follow are the 2026‑11 study, kept for the addresses.) The HX Effects has
     the Stomp's App-model parameter `masterVolume` (HelixFx_App slot 46, 0..1, default 1.0), reached as **global
     parameter 157 (0x9d)**: its live record is at 0x2819eed8 (table 0x2819eda4, 44-byte records for global ids
     150..164; only 157 is used; record: model 0x1023, type 3, value at +8, slot 0x2e at +0x1c, default at +0x28).
@@ -1131,7 +1142,7 @@ mixers. The user chose the same place on the Effects (before Master Volume).
 - (Superseded.) Stage 2 would have been: two `0x84` mixers (dry / EQ, pid 1 / pid 2) and start-up values for the EQ from the EQ model's own
   inits; stage 3: App parameters, save, Global Settings page.
 
-## 2026-12-05: Hidden Global EQ, test image 1 (branch `global-eq`; built, not flashed)
+## 2026-12-05: Global EQ, hidden at the end of the chain, with its Ins/Outs screens (works on the unit; in every build)
 
 The user chose the app-side EQ, hidden (outside the 9 block places). docs/global-eq-findings.md, "Hidden EQ: test
 image 1", has the decoding; in short:
@@ -1183,6 +1194,10 @@ image 1", has the decoding; in short:
 - User (2026-12-05): the sound follows the knobs; On/Off works; Reset EQ works; gains read dB. **The Global EQ
   settings stage works on the unit** (image `5cf8894c…`). Not in build.py yet; known gaps: a factory reset keeps
   the EQ values only if the Global Settings reset path refills them (untested), HX Edit gets notices for ids 150..164.
+- **Now in every build** (2026‑12‑05): build.py always runs real names, the DSP rewrites (`tools/dsp_opt/patch.json`,
+  nocaseguy's list, now in the repo at the user's request), the lower charges, Master Volume, the combo and this
+  Global EQ; no flags. `build.py full` reproduces `5cf8894c…`; nam `9288c8c6…`, amps `c5fc1600…`. The preset editor's
+  Real names and Lower charges boxes are ticked by default (and switched on once for saved settings from before).
 - Not done: the settings page, saving the values, on/off, re-linking after a preset takes `post.8`, and lowering
   the app's DSP budget by the EQ's cost.
 - **Image 1 on the unit (2026-12-05):** flashed (119 s), BOOTED, no HardFault; progress word step 5, result -21

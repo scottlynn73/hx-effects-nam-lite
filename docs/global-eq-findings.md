@@ -436,3 +436,7 @@ parameter); HX Edit gets the stock change notice for these ids and may not know 
 and 0x280f75b8 never returns for an info type outside 1..3 (`b .` at 0x280f7640), so the value text must check the
 type first. Both fixed in 5cf8894c... (also: the Global Settings factory reset at 0x28088898 runs 0x280ea9fc and the
 restore, so it now passes through the same fill).
+
+**Result (2026-12-05)**: on the unit, image 5cf8894c...: the five Ins/Outs screens show and read like the EQ block
+(Hz / kHz / dB), the sound follows, On/Off and Reset EQ work, values are saved by the background save a few seconds
+after a change. In every build.py build from then on.
