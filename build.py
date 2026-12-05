@@ -3,7 +3,7 @@
 only an image that ends "ALL OK" should be flashed.
 
 usage: python3 build.py nam|amps|full [--quick] [--flat-tuner] [--cabs all|none] [--real-names] [--dsp-opt PATCH.json]
-                         [--fair-costs] [--master-vol] [-- extra options for the builder]
+                         [--fair-costs] [--master-vol] [--mv-combo] [-- extra options for the builder]
 
   nam    NAM A2 Lite + Click                                   -> build/HX_Effects_v3.80.0_NAM.hxf
   amps   NAM A2 Lite + Click + 111 amps + 112 preamps + 41 cabs -> build/HX_Effects_v3.80.0_NAM_Amps.hxf
@@ -33,6 +33,9 @@ then ends _FairCosts.
 model's masterVolume (global 157), 0..100 % in 1 % steps, saved and restored at power-up (a missing or bad saved
 value gives 100 %; tools/mastervol_patch.py, checked byte by byte and run in an ARM emulator); the file name then
 ends _MasterVol.
+--mv-combo (a test build, with --master-vol only): hold MODE and press FS3 to open Global Settings at Master Volume;
+MODE (or MODE + FS3) goes back. FS3's own action and MODE's release are held back for the combo only
+(tools/mvcombo_patch.py, checked and run in an ARM emulator); the file name then ends _Combo.
 Before the build, build_effects.py and build_click.py make the single NAM and Click images the verifiers
 compare against; --quick skips them when they already exist. Options after -- go to the builder, e.g.
 `python3 build.py full -- --with commander` (fewer effects) or `python3 build.py nam -- --nam-host ir`.
@@ -151,6 +154,16 @@ def main():
             sys.exit('\nbuild.py: the master volume patch FAILED its check: do not flash it.')
         out = os.path.join(HERE, lines[-3].strip())
         final += '_MasterVol'
+    if '--mv-combo' in argv:                         # MODE + FS3 opens Master Volume: tools/mvcombo_patch.py
+        if '--master-vol' not in argv:
+            sys.exit('build.py: --mv-combo goes with --master-vol (it opens the Master Volume item)')
+        log = step(['tools/mvcombo_patch.py', os.path.relpath(out, HERE)], quiet=True)
+        lines = log.splitlines()
+        print('\n'.join(lines[:-3]))
+        if 'ALL OK' not in lines[-1]:
+            sys.exit('\nbuild.py: the switch combo patch FAILED its check: do not flash it.')
+        out = os.path.join(HERE, lines[-3].strip())
+        final += '_Combo'
     named = os.path.join(HERE, 'build', f'HX_Effects_v3.80.0_{final}.hxf')
     shutil.copyfile(out, named)
     out, rel = named, os.path.relpath(named, HERE)
