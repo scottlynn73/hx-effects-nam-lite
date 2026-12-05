@@ -4,18 +4,20 @@ Working state as of 2026‑12‑05 (first written 2026‑11‑01). `python3 buil
 and prints the MD5 of one of three images, each with NAM on the mono Regal Bass DI and Click on the mono
 Mod/Chorus Echo. **Since 2026‑12‑05 every flavour also always has**, with no flags: real gear names, nocaseguy's
 DSP rewrites (patch list in `tools/dsp_opt/patch.json`) and the lower charges, Master Volume (Global Settings >
-Ins/Outs), the MODE + FS3 shortcut to it, and the Global EQ (five more Ins/Outs screens), plus the tuner sharps:
+Ins/Outs), the MODE + FS3 shortcut to it, the Global EQ (five more Ins/Outs screens) and the capture names (NAM's
+Model knob shows the IR slot's name), plus the tuner sharps:
 
 | Mode | Contents | Pipeline | Output | MD5 |
 |---|---|---|---|---|
-| `nam` | NAM + Click | `build_nam_click.py --nam-host regal` | `build/HX_Effects_v3.80.0_NAM.hxf` | `9288c8c6…` |
-| `amps` | + Line 6's 111 HX Stomp amps (Distortion → Amps), 112 preamps (EQ → Preamps), 41 cabs | the above, then `build_amps.py --set all --preamps all --cabs all --base-file …` | `…_NAM_Amps.hxf` | `c5fc1600…` |
-| `full` | + the effects (Geiger, Commander, Corrupt, Ottobit, Doom Chug, Drum Chapel, …) | `build_all.py`, then `build_amps.py` | `…_NAM_Amps_Effects.hxf` | `5cf8894c…` |
+| `nam` | NAM + Click | `build_nam_click.py --nam-host regal` | `build/HX_Effects_v3.80.0_NAM.hxf` | `fed0c13f…` |
+| `amps` | + Line 6's 111 HX Stomp amps (Distortion → Amps), 112 preamps (EQ → Preamps), 41 cabs | the above, then `build_amps.py --set all --preamps all --cabs all --base-file …` | `…_NAM_Amps.hxf` | `bbbf3379…` |
+| `full` | + the effects (Geiger, Commander, Corrupt, Ottobit, Doom Chug, Drum Chapel, …) | `build_all.py`, then `build_amps.py` | `…_NAM_Amps_Effects.hxf` | `03fb870e…` |
 
-Then, in every mode: tuner sharps, real names, DSP rewrites, lower charges, Master Volume, the combo, the Global EQ
-(each its own checked tool, see build.py). All three built with `build.py <mode> --quick` on 2026‑12‑05 on branch
-`global-eq` and verified ALL OK; all three flashed and played on 2026‑12‑05 (`full` first, see "Global EQ" below;
-then `nam`, then `amps`, user: "both work"). The unit now runs `amps` (`c5fc1600…`).
+Then, in every mode: tuner sharps, real names, DSP rewrites, lower charges, Master Volume, the combo, the Global EQ,
+the capture names (each its own checked tool, see build.py). All three rebuilt with `build.py <mode> --quick` on
+2026‑12‑05 with the capture names and verified ALL OK; `full` is byte for byte the capture-names test image 4 on the
+unit (played: names on the edit screen and in Pedal Edit); `nam` and `amps` are verified, not played with the names
+(without them, `9288c8c6…` / `c5fc1600…`, both played 2026‑12‑05, user: "both work"). The unit runs `full`.
 
 **Earlier state (2026‑11‑17), kept for the recovery position below:** the three builds were then NAM + Click
 (`24b00640…`), + amps and preamps (`0dcbad07…`), + effects (`a27dfeda…`), without any of the above.
@@ -1205,6 +1207,8 @@ image 1", has the decoding; in short:
   message says "tested on a real HX Effects" for builds in `PLAYED` (web/index.html): all three since 2026‑12‑05,
   when nam and amps were flashed and played after full (NAM + Amps boot: GLEQ step 9, no HardFault, all 15
   DSP-global records with their infos). Remove a mode from `PLAYED` whenever its recipe changes until it is played again.
+  Recipes remade again with the capture names (nam `fed0c13f…`, amps `bbbf3379…`, full `03fb870e…`; Node rebuilds
+  all three); "Capture names" added to the list; `PLAYED` back to full only.
 - Not done: the settings page, saving the values, on/off, re-linking after a preset takes `post.8`, and lowering
   the app's DSP budget by the EQ's cost.
 - **Image 1 on the unit (2026-12-05):** flashed (119 s), BOOTED, no HardFault; progress word step 5, result -21
@@ -1217,6 +1221,46 @@ image 1", has the decoding; in short:
   succeeded, the last returned 4); boot log as usual (the SD card error is normal: no card). User (2026-12-05):
   "it sounds muffled and stays after preset changes". **The hidden EQ works.** Still untested: a preset with nine
   blocks after the join (takes `post.8`), and whether a serial preset's blocks sit in pre or post.
+
+## 2026-12-05: NAM capture names (a user's request; test image, not in build.py)
+
+NAM's Model knob showed the User IR slot number. Study (offline): the knob row is drawn by 0x2808a830; each value
+is formatted into a 17-byte buffer (sp + 0x48) and drawn by `bl 0x2808f2a4` at 0x2808ab2e. The firmware's IR-name
+path (0x2808aa3c) runs only for block type 0x0b (IR) and only while the flag at screen + 0x6d is set (cleared by a
+countdown at + 0x70): value - 1 → 0x280aa6a8 (slot used?) → 0x280aa6f8 (pointer to the slot's 112-byte record,
+name first), else "<EMPTY>" (0x2809edbc). Block info (0x281114bc into sp + 0xbc): model id at + 1, type at + 0xc.
+Two more screens show IR names the same way (0x2807acb6, params 0 and 6; 0x280a4d5e); not hooked yet.
+- `tools/namnames_patch.py BASE.hxf`: the bl at 0x2808ab2e goes through a hook (segment 0x29043000) that, for the
+  first knob (fp 0) of a NAM A2 Lite block (Entry 3 ids 269 and 815 in the current builds) with a value 1..128,
+  replaces the text with the slot's name (16 characters at most) or "<EMPTY>". Display only. Counters at
+  0x29043000: 'NAMN', calls, last first-knob model id, last NAM value, names, empties (`memwin.py peek 0x29043000 24`).
+  Emulator: 23 checks. On the Full build: `…_NamNames.hxf`, MD5 `42660ce1…`, ALL OK. **On the unit:** flashed,
+  booted, no HardFault; still numbers, and the call counter stayed 0: 0x2808a830 is not the HX Effects' knob row.
+- Image 2: the HX Effects' knob row is 0x2807a7dc (value text sp + 0x54 drawn at 0x2807aebe, value sp + 0x30, block
+  info sp + 0xdc). Both calls hooked, each with its own counter (hook 2's at + 0x18); names cut to 9 characters (the knob's text space holds 8 to 10, user). MD5
+  `bfd88c81…`, ALL OK. **On the unit:** still numbers. Hook 2 ran (159 calls; 21 more while the user turned
+  NAM's Model with NAM selected), but the last first-knob model it saw was 799 (`HD2_AppDSPFlowJoin`, the Mixer),
+  never NAM: the model ids are Entry 3's, but that screen was not showing NAM's Model value.
+- The 13 callers of the value formatter 0x28113528, by source file: fsControllerEditUI 0x280798c0; fsModelEditUI
+  0x2807a976 (hook 2's routine), 0x2807b290 (a knob-press handler, no drawing); fsControllerAssignView 0x280807e4,
+  0x28080e38; fsSpillView 0x2808a9be (hook 1's), 0x280a49d6; fsPedalEditView 0x2808bb88, 0x280a4c78, 0x280a4f0e;
+  three without a file string (0x280acc44, 0x280b5056, 0x280bc6ea). 0x280a4b74 (fsPedalEditView, r4 = parameter
+  index) draws a label, a level bar and the value text (`bl 0x2808f2a4` at 0x280a4d0a, value sp + 0x1c, block info
+  sp + 0xac, text sp + 0x38); its IR branch (type 0x0b, index 0, 0x280a4cfa) shows "value name" up to 22 characters.
+- Image 3: all three draws hooked (r0..r7 kept), plus a 32-entry log of every call (site, index, model, value,
+  text[0:4]; `memwin.py peek 0x29043000 0x220 > f; namnames_patch.py --show f`). The emulator's log check caught a
+  bug image 2 did not have: a byte-by-byte load whose destination was also its base. 61 checks. MD5 `1dfdce5f…`,
+  ALL OK. **On the unit:** still numbers; the log: site 2 (fsModelEditUI) draws NAM's knobs (index 0 = Model,
+  values 2..11 as turned; indexes 1, 2 "5.0"), but its block info (0x281114bc) names model 799, the Mixer. The ids
+  are Entry 3's (idx == model_id); that getter and the formatter take different paths for the same handle.
+- Image 4: NAM's Model is recognised by its label instead: index 0 and the parameter info's label (info + 0x10:
+  sp + 0xa0 / 0xc0 / 0x90 at sites 1 / 2 / 3, what the knob shows as its name) exactly "Model"; only NAM A2 Lite
+  (269, 815) has a parameter labelled so (checked in Entry 3). The log also keeps the label's first two letters.
+  71 checks. MD5 `03fb870e…`, ALL OK. **On the unit (2026-12-05): works.** User: "Shows the names". Log: 186
+  calls, all at site 2; 56 names and 6 empties written for index 0 / label "Mo"; "In" and "Ba" left alone; block
+  info still 799; no HardFault. Pedal Edit too (user: "pedal edit shows the names too"): site 3, 15 calls, 13 more
+  names; Input / Bass left alone; no HardFault. Site 1 (fsSpillView) never called.
+  **In every build since 2026‑12‑05** (build.py runs it after the Global EQ); setup page recipes remade.
 
 ## Don'ts
 

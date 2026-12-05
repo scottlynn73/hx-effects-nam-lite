@@ -139,6 +139,13 @@ so wait a moment before switching off (or press Save). It starts on and flat, wh
 preset with all nine blocks after the merge point uses the EQ's place, so it plays without the EQ until the next
 power-up. The DSP meter doesn't count the EQ (about 3 %).
 
+**Capture names** (in every build): NAM A2 Lite's Model knob shows the name of the User IR slot it points at,
+instead of the slot number, on the block's edit screen and in Pedal Edit. Names are cut to 9 characters, so put
+what tells your captures apart first ("JCM800 Crunch" shows as "JCM800 Cr"); an empty slot shows `<EMPTY>`. The
+name is the one the slot got when the capture was imported (HX Edit's Impulses tab, or `ir_upload.py put … NAME` /
+`rename`). Only what is shown changes: presets still store the slot number, and renaming a slot renames it in every
+preset that uses it. HX Edit still shows numbers.
+
 ## Limits
 
 - HX Edit can't edit NAM, the amps, the cabs or the effects ("code −8200"): use the unit or the preset builder. IR
@@ -188,7 +195,7 @@ Python 3.10+ and `make` with a C compiler (`xcode-select --install` on a Mac, `b
 4. **Build**: `python build.py nam`, `amps` or `full` (NAM + Amps + Effects), into `build/`. It takes a few
    minutes (the full one about ten) and prints the MD5 and the flash command. Every build has the real gear names,
    nocaseguy's faster DSP code (with lower DSP charges for the blocks it makes lighter), Master Volume, its MODE +
-   FS3 shortcut and the Global EQ.
+   FS3 shortcut, the Global EQ and the capture names.
    Flash only an image that ends `verified ALL OK`.
 5. **Back up** your presets and IRs in HX Edit, then close HX Edit.
 6. **Flash** with Line 6 Updater (**Choose File** → your image), or `python tools/flash.py flash build/<image>.hxf`
