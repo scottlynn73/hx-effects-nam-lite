@@ -113,6 +113,13 @@ unit starts at 100 %, so it never starts silent. The percentage is the output ga
 (not measured yet), 50 % is about −6 dB, 25 % about −12 dB, 10 % about −20 dB. For one preset quieter than the others, put a Gain or Volume block at the end of its
 chain instead.
 
+**Master Volume shortcut** (test build, `build.py --master-vol --mv-combo`): hold MODE and press FS3 to jump to
+Master Volume in Global Settings, ready to turn on the second knob. Press MODE again (alone or with FS3) to go back
+to the screen you came from. MODE works like a shift key: press it first. FS3 then doesn't switch its block, and
+MODE doesn't change between Stomp and Preset mode when you let go. If FS3 goes down first, it does its normal job.
+Without MODE, FS3 and MODE work as before; MODE + TAP is still all-bypass, and holding MODE for about a second still
+opens Pedal Edit.
+
 ## Limits
 
 - HX Edit can't edit NAM, the amps, the cabs or the effects ("code −8200"): use the unit or the preset builder. IR
@@ -161,7 +168,8 @@ Python 3.10+ and `make` with a C compiler (`xcode-select --install` on a Mac, `b
    ```
 4. **Build**: `python build.py nam`, `amps` or `full` (NAM + Amps + Effects), into `build/`. It takes a few
    minutes (the full one about ten) and prints the MD5 and the flash command. Add `--real-names` for the real gear
-   names (the file name then ends `_RealNames`), `--master-vol` for Master Volume in Global Settings (`_MasterVol`).
+   names (the file name then ends `_RealNames`), `--master-vol` for Master Volume in Global Settings (`_MasterVol`), `--mv-combo` with it for the MODE + FS3
+   shortcut (`_Combo`).
    Flash only an image that ends `verified ALL OK`.
 5. **Back up** your presets and IRs in HX Edit, then close HX Edit.
 6. **Flash** with Line 6 Updater (**Choose File** → your image), or `python tools/flash.py flash build/<image>.hxf`

@@ -1040,7 +1040,64 @@ the firmware's own 1 % steps (linear gain; the dB table option was declined). St
   fault. User: the volume changes and the value survives a power cycle. After that power cycle: no HardFault; the
   stash at 0x29040000 read 0x3f0ccccd (0.55, the restored 55 %), and the live record 1.0 (turned back up since). Not
   measured: the taper in dB; factory reset not tried.
-- Not done yet: E2 (switch combo) after E1 is merged; E3 (Global EQ study).
+- Merged into main 2026-12-04 (9dbcfa7, merge 0ee852c). E3 (Global EQ study) not done yet.
+
+## 2026-12-04: Part E2, switch combo (branch `switch-combo`; tested on the unit, works)
+
+Stock 3.80, Entry 0. User's choice (2026-12-04): MODE + FS3, MODE first only (no hold-back delay).
+- **Input events**: each view registers named listeners with 0x28099390 (obj, name; kind byte at obj + 0x10: 1
+  switch, 2 encoder, 3 tick, 6 pedal), kept per kind at 0x2812416c + kind x 8, newest first. The dispatcher
+  0x280989b4 calls *every* listener of the kind (nothing consumes an event); switch and encoder events are dropped
+  while 0x2812568c is set. Event: byte 0 kind, byte 1 control id, word +4 type (1 press, 2 release, 5 hold).
+- **Control ids**: 18 19 20 = FS1 FS2 FS3, 21 = MODE, 22 23 24 = FS4 FS5 FS6, 25 = TAP (the stomp view turns
+  18..20 into switch 0..2 and 22..24 into 3..5; MODE + TAP below). 10..17 are the same eight switches touched
+  (capacitive). 0..2 are knob pushes; 3..9 front-panel buttons (7 8 9 select/up/down in Global Settings).
+- **Always-on app listener** "app-sw" 0x280a5cd4 (registered last, at start-up, so it runs after the view's own):
+  MODE + TAP either order -> all-bypass toggle (0x280a5a74; flags 0x28130778 MODE down, 0x28131501 TAP down);
+  TAP alone -> tap tempo on press (0x280bd5ec); hold TAP -> Tuner (view 9); hold MODE -> Pedal Edit (view 12);
+  touch-and-release TAP -> tempo panel (view 13). The bypass screen's "Press MODE + TAP" (0x2808e9bc) is its exit.
+- **Stomp view** (stv-sw 0x2807e25c, state 0x28130414; pressed flags at state + 0x66 + id): FS1..FS6 act on
+  **press** (0x280a1004), and do nothing while button 3 is held. MODE acts on **release** (go to view 0, Preset
+  mode), and a TAP press while MODE is down cancels that (the MODE + TAP combo). With Stomp Mode (global 0x13) = 0,
+  FS1 and FS4 are held back to release, and FS1 + FS4 together go to Preset mode (bank) on release. Those are the
+  only two-switch combos found. Start-up switch checks (FS4 + FS5 held at power-on) are not in the app's listeners;
+  not looked for further.
+- **Views** (0x280a65d8(n) asks for view n; 0x280a65ec goes back; current 0x2812f184): 0 Preset, 1 Stomp, 7 Menu,
+  8 Global Settings (state 0x2812f354, zeroed once at boot: page + 0x5c, row + 0x5d, edit state + 0x5e are *kept*
+  between visits), 9 Tuner, 12 Pedal Edit, 13 tempo panel. Global Settings is only reached from the Menu; no
+  shortcut exists. In Global Settings a MODE press already goes back (gv-sw 0x280889a0, id 21 -> 0x280a65ec).
+- **Proposal**: MODE as a shift key. A hook at the dispatcher (0x280989b4, runs before any view) tracks MODE; a
+  press of the chosen footswitch while MODE is down is not passed on (so its block does not toggle), nor are its
+  release and hold; it sets Global Settings to page 0 (Ins/Outs), row 1 (Master Volume on the second knob) and asks
+  for view 8, or goes back if Global Settings is already showing; it clears the MODE-down flags (stomp view + 0x7b,
+  app 0x28130778) the way MODE + TAP does, so MODE's release does not change mode. No delay on any switch. Limits:
+  MODE must land first (footswitch first = its normal action, no combo), and MODE held past the hold time (the
+  input code sets up 950 ms, not measured) opens Pedal Edit first.
+- **Built** (tools/mvcombo_patch.py, `build.py ... --master-vol --mv-combo`, file name `_Combo`): 0x280989b4
+  `push {r3-r7, lr}; mov r5, r0` -> `b.w` (lr kept) to a hook in a new segment at 0x29041000 (256 bytes; read over
+  the memory window on the running unit: power-up noise). Passed-on events run the two instructions and continue at
+  0x280989b8; held-back ones return to the dispatcher's caller (none of the 16 callers uses its result). State: 5
+  bytes at 0x29041000 (MODE down, combo used, FS3 held back, Global Settings opened by the combo, saved screen). In
+  Global Settings opened by the combo, MODE goes back to the saved screen (stock MODE there goes home: changed only
+  in this case); from the menu it stays stock. The tool refuses a base without Master Volume. Checks: only Entry 0
+  differs, only those 4 bytes and the segment; the hook runs in unicorn through the combo from Home and from a block
+  edit screen, the way back, FS3 first, MODE + TAP, MODE held alone, every other switch, other event kinds, input
+  off, Global Settings from the menu, leaving it another way, MODE let go before FS3; two deliberate bugs in the
+  hook (FS3 -> FS2, view 8 -> 9) each fail checks.
+- **Volume from the switches: tried and dropped** (2026-12-04/05). The user asked for a long press, then FS1 / FS4
+  as up / down. No switch has a free long press (hold MODE = Pedal Edit, which the user uses; hold TAP = Tuner;
+  FS1..FS6 act on press). Built and flashed (c22f76b5, booted, no fault): on the screen the combo opened, FS1 / FS4
+  sent five encoder events (kind 2, knob 2, +1 / -1) through the dispatcher, i.e. five clicks of the second knob
+  (Global Settings' encoder listener 0x280885e8: byte 1 = knob = column passed in r3 to 0x28087ccc(col, page, row),
+  word + 4 = signed clicks; getter 0x280e98b8, step 0x280f71d0, setter 0x280e98d4 source 1, redraw 0x28088244).
+  User, after trying it: ditch it, it replaces a valid function of FS4 there. Removed; the tool is back to the
+  MODE + FS3 image (d07ffeb3). Don't take FS1..FS6 for anything on a Global Settings screen.
+- **To check on the unit**: MODE + FS3 from Home (Stomp and Preset mode) and from a block edit screen opens
+  Ins/Outs row 2 with Master Volume on knob 2; FS3's block does not toggle; MODE does not change mode on release;
+  MODE (+ FS3) goes back; FS3 alone, MODE alone, MODE + TAP, hold MODE (Pedal Edit), hold TAP (Tuner) unchanged;
+  `memwin.py fault` clean.
+- **On the unit** (2026-12-05, d07ffeb3, flashed with tools/flash.py): booted in 119 s, no HardFault, state at
+  0x29041000 zero after boot; the user ran the checks above: all work.
 
 ## Don'ts
 
