@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""fair_costs.py - lower the DSP charge of the blocks the bit-exact rewrites made lighter (build.py --fair-costs; a
-test build, used with --dsp-opt only).
+"""fair_costs.py - lower the DSP charge of the blocks the bit-exact rewrites made lighter (every build.py build,
+after the rewrites, since 2026-12-05).
 
 The unit decides whether a block fits a preset from its charge, the last word of its row in Entry 0's Table 1
 ({name index, preset id, 0, charge}; 75 units a percent of the DSP). That word is the only thing this changes, for
@@ -135,7 +135,7 @@ def write_js():
     import json
     out = os.path.join(ROOT, 'tools', 'preset-builder', 'fair-costs.js')
     open(out, 'w').write('// fair-costs.js - written by tools/fair_costs.py --js. Do not edit by hand.\n'
-                         '// FAIR_COSTS: firmware model name -> [stock charge, charge in a build.py --dsp-opt --fair-costs image], in\n'
+                         '// FAIR_COSTS: firmware model name -> [stock charge, charge in a build.py image (DSP rewrites + fair costs)], in\n'
                          '// Table 1 units (75 a percent). The page uses the second only where its catalogue has the first.\n'
                          f'window.FAIR_COSTS = {json.dumps({k: list(v) for k, v in COSTS.items()}, sort_keys=True)};\n')
     print(f'{os.path.relpath(out, ROOT)}: {len(COSTS)} charges')

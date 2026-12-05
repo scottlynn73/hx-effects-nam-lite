@@ -223,7 +223,7 @@ def patch_e0(e0):
     item = struct.unpack('<I', e0[pa._e0_vaddr_to_foff(segs, MV_ITEM, 4):][:4])[0]
     slot = e0[pa._e0_vaddr_to_foff(segs, MV_SLOT, 1)]
     if item != MV_ITEM_WANT or slot != 1:
-        sys.exit('mvcombo_patch: the base has no Master Volume item (build it with --master-vol first)')
+        sys.exit('mvcombo_patch: the base has no Master Volume item (apply tools/mastervol_patch.py first)')
     ch, seg, lab = changes()
     for va, old, new, what in ch:
         o = pa._e0_vaddr_to_foff(segs, va, len(old))

@@ -94,8 +94,8 @@ reading the unit's log.
 | Bam Crusher | Distortion → Mono (Bitcrusher) | Sequenced bit crusher with stutters |
 | Doom Chug | Distortion → Mono (Pocket Fuzz) | Low drone generator |
 
-**Real names** (optional, NAM + Amps and NAM + Amps + Effects on the setup page; any build with
-`build.py --real-names`): every block
+**Real names** (in every `build.py` build; optional on the setup page for NAM + Amps and NAM + Amps + Effects):
+every block
 based on real gear shows that gear's name, as Line 6's HX Stomp 3.80 manual lists it in its "Based On" column:
 Mandarin Rocker becomes OrangeRockerverb, Scream 808 Ibanez TS808, 4x12 Uber V30 4x12 Bogner V30. Names stop at 16
 characters, the unit's limit. Where two blocks are based on the same gear (mostly a model and its Legacy version), the
@@ -105,7 +105,7 @@ Real names in the preset builder to match. A preset made before you switched kee
 trademarks of their owners, used only to say which gear each Line 6 model is based on; none of them is associated
 with or endorses this project or Line 6's models.
 
-**Master Volume** (test build, `build.py --master-vol`; not on the setup page yet): Global Settings → Ins/Outs gets
+**Master Volume** (in every build): Global Settings → Ins/Outs gets
 a Master Volume knob, row 2 after Send/Retrn2. It sets the level of everything the unit outputs, for every preset,
 from 0 % to 100 % in 1 % steps (the HX Stomp's own master volume, which the HX Effects firmware has but never shows).
 Pressing the knob sets 100 %. The setting is kept through power cycles; if the saved value is missing or 0 %, the
@@ -113,12 +113,31 @@ unit starts at 100 %, so it never starts silent. The percentage is the output ga
 (not measured yet), 50 % is about −6 dB, 25 % about −12 dB, 10 % about −20 dB. For one preset quieter than the others, put a Gain or Volume block at the end of its
 chain instead.
 
-**Master Volume shortcut** (test build, `build.py --master-vol --mv-combo`): hold MODE and press FS3 to jump to
+**Master Volume shortcut** (in every build): hold MODE and press FS3 to jump to
 Master Volume in Global Settings, ready to turn on the second knob. Press MODE again (alone or with FS3) to go back
 to the screen you came from. MODE works like a shift key: press it first. FS3 then doesn't switch its block, and
 MODE doesn't change between Stomp and Preset mode when you let go. If FS3 goes down first, it does its normal job.
 Without MODE, FS3 and MODE work as before; MODE + TAP is still all-bypass, and holding MODE for about a second still
 opens Pedal Edit.
+
+**Global EQ** (in every build): the HX Stomp's Global EQ, for every preset. It's a
+Parametric EQ at the very end of the chain, after your blocks and before Master Volume. It doesn't take one of the 9
+block places and doesn't show in presets or HX Edit. Its controls are five more screens on Global Settings → Ins/Outs
+after Master Volume (step through them with the right button), in the Stomp's band order:
+
+| Screen | Knob 1 | Knob 2 | Knob 3 |
+|---|---|---|---|
+| 3 | EQ On/Off | Low Cut | High Cut |
+| 4 | Low Freq | Low Q | Low Gain |
+| 5 | Mid Freq | Mid Q | Mid Gain |
+| 6 | High Freq | High Q | High Gain |
+| 7 | EQ Level | Reset EQ | |
+
+The knobs work and read like the EQ block's (Hz, kHz, dB). Pressing a knob resets it; pressing Reset EQ puts the
+whole EQ back to on and flat. Settings are kept through power cycles: the unit saves a few seconds after a change,
+so wait a moment before switching off (or press Save). It starts on and flat, which sounds the same as no EQ. A
+preset with all nine blocks after the merge point uses the EQ's place, so it plays without the EQ until the next
+power-up. The DSP meter doesn't count the EQ (about 3 %).
 
 ## Limits
 
@@ -167,9 +186,9 @@ Python 3.10+ and `make` with a C compiler (`xcode-select --install` on a Mac, `b
    pip install numpy unicorn==2.1.4 capstone==5.0.9 pyusb libusb-package
    ```
 4. **Build**: `python build.py nam`, `amps` or `full` (NAM + Amps + Effects), into `build/`. It takes a few
-   minutes (the full one about ten) and prints the MD5 and the flash command. Add `--real-names` for the real gear
-   names (the file name then ends `_RealNames`), `--master-vol` for Master Volume in Global Settings (`_MasterVol`), `--mv-combo` with it for the MODE + FS3
-   shortcut (`_Combo`).
+   minutes (the full one about ten) and prints the MD5 and the flash command. Every build has the real gear names,
+   nocaseguy's faster DSP code (with lower DSP charges for the blocks it makes lighter), Master Volume, its MODE +
+   FS3 shortcut and the Global EQ.
    Flash only an image that ends `verified ALL OK`.
 5. **Back up** your presets and IRs in HX Edit, then close HX Edit.
 6. **Flash** with Line 6 Updater (**Choose File** → your image), or `python tools/flash.py flash build/<image>.hxf`
@@ -243,8 +262,8 @@ bit‑exact reference check, the `.hxf`/L6IA container tools, the idea of smuggl
 IR slot, and the whole reverse‑engineering of how the Helix firmware builds a block from its model table, graph
 library and DSP boot stream. The HX Effects port is a few hundred lines of offsets and workarounds on top of that
 foundation; without it there would have been nothing to port. Thank you. The faster amp, drive and reverb code in
-the `--dsp-opt` test build is nocaseguy's too: their bit-exact rewrites of the stock DSP routines, carried across to
-the HX Effects' memory layout.
+every build is nocaseguy's too: their bit-exact rewrites of the stock DSP routines (their patch list is in
+`tools/dsp_opt/`), carried across to the HX Effects' memory layout.
 
 Drum Chapel's Acoustic kit is [Naked Drums](https://github.com/sfzinstruments/WilkinsonAudio.NakedDrums) by
 Wilkinson Audio (CC BY 4.0), converted to SFZ by kinwie. Thank you for making it free.
