@@ -1153,6 +1153,36 @@ image 1", has the decoding; in short:
   preset changes; `memwin.py peek` reads step 12. A preset with nine blocks after the join takes `post.8` over (the
   EQ is then gone until the next start-up). Recovery if it fails: > held at power-on (blank screen = DFU), then
   `flash.py flash` d07ffeb3.
+- Settings stage (2026-12-05, design only, docs/global-eq-findings.md "Settings stage"): user's choice, five
+  rows on Global Settings > Ins/Outs straight after Master Volume's row, in the HX Stomp's band order (On/Off, Low
+  Cut, High Cut | Low | Mid | High | Level, Reset EQ); values in 13 of the 14 unused DSP globals (150..156, 158..163), saved by the
+  stock DSP-globals file code; hooks for those ids only.
+- **Settings image built** (2026-12-05): `tools/globaleq_settings_patch.py BASE.hxf` on d07ffeb3 ->
+  `build/HX_Effects_v3.80.0_NAM_Amps_Effects_RealNames_DspOpt_FairCosts_MasterVol_Combo_GlobalEQ.hxf`, MD5
+  `2625c093…`, verified ALL OK (36 checks: tables, 15 Entry 0 places, the hooks emulated: set-up, saved values,
+  failures, setter for every case, Reset, value text). Not flashed. Replaces hiddeneq_patch (no muffled test setting:
+  starts on and flat). To check on the unit: the five rows show and turn with Hz/Q/dB text, the sound follows,
+  On/Off, Reset EQ, values survive a power cycle and preset changes, Master Volume still saved.
+- **On the unit (2026-12-05), image `2625c093…`:** booted (121 s, no fault), set-up done (step 11, result 4). The
+  Global Settings screens (the code's "rows", three knobs each) are stepped with the left / right buttons. Right on
+  the Master Volume screen moved to screen 3 and the unit **froze** (no HardFault: a loop). Cause: the boot clears
+  all 15 DSP-global records (memset 0x294 bytes at 0x280eaee6) *after* the DSP set-up, so the infos written there
+  were gone, and the value text handed an info of type 0 to 0x280f75b8, which spins (`b .` at 0x280f7640) on an
+  unknown type. Power cycle recovers it.
+- **Fixed build** `…_GlobalEQ.hxf` MD5 `5cf8894c…`, verified ALL OK: the info fill is a routine, run at set-up and
+  again at the start of the restore loop (b.w detour at 0x280c744c, after the clear and the file load); the value
+  text only calls the formatter with a float info and a float value, "-" otherwise.
+- **On the unit (2026-12-05), `5cf8894c…`:** BOOTED (120 s), no fault, set-up step 9; all 13 records hold their
+  infos and flat defaults after the boot (read over the memory window), 157 untouched. User: the EQ screens show,
+  frequencies read Hz / kHz.
+- Saving (2026-12-05): user first saw values kept only after pressing Save. Measured: the DSP-globals dirty byte
+  (0x2819f040 + 6) is set by a knob change and cleared by the stock background save (0x280e91e8 counts to 300, then
+  0x280e90d8 writes kind 2) within a few seconds. Controlled test: Low Gain +6 dB, 15 s, power cycle, no Save ->
+  record 155 = 6.01 dB after boot, user: shows +6 dB. So saving works; a power-off within a few seconds of a change
+  can lose it (as for Master Volume and the stock globals).
+- User (2026-12-05): the sound follows the knobs; On/Off works; Reset EQ works; gains read dB. **The Global EQ
+  settings stage works on the unit** (image `5cf8894c…`). Not in build.py yet; known gaps: a factory reset keeps
+  the EQ values only if the Global Settings reset path refills them (untested), HX Edit gets notices for ids 150..164.
 - Not done: the settings page, saving the values, on/off, re-linking after a preset takes `post.8`, and lowering
   the app's DSP budget by the EQ's cost.
 - **Image 1 on the unit (2026-12-05):** flashed (119 s), BOOTED, no HardFault; progress word step 5, result -21

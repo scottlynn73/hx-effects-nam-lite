@@ -341,3 +341,98 @@ doesn't know. A preset near 100 % could overrun. Stage 3 should lower the app's 
 - Whether the Stomp runs one EQ or two (outs and send), and what "off" costs at run time.
 - How the Stomp's app binds the EQ into the slot and where it saves the 12 values. The Stomp's Entry 0 was searched
   for strings only.
+
+## Settings stage: design (2026-12-05)
+
+**User's choices**: extra rows on Global Settings > Ins/Outs (after Master Volume); all 12 Parametric values plus
+an On/Off, as knobs on that page; On/Off on the page only (no switch); first boot: on and flat.
+
+**How a Global Settings knob works** (stock 3.80): items are looked up per page as rows of three item numbers
+(0x28087ccc; one list per page, rows per page at 0x280a3f00 = 2 3 2 2 4 1); an item has a global id (low half of
+0x280a3b9c[item]), two label strings, a label style, ring min / max. Everything else goes through the global id:
+range 0x280e99a0, display type 0x280e9964, get 0x280e98b8, step 0x280f71d0, set 0x280e98d4 (source 1 from the
+knob), reset to default on a press 0x280e98f0, value text 0x280a7544 (ids <= 0x87 only).
+
+**Where the values live: the unused DSP globals.** Global ids 150..164 are the "DSP globals": 15 records of 0x2c
+bytes ({+4 type, +8 value, +0xc range, +0x1c App param handle}), filled at boot from App parameters by
+0x280ea9fc, saved whole as one 15-element MessagePack array (0x280c6fcc kind 2, when the dirty flag is set), and
+re-applied at boot by 0x280c744c (get + set, source 8). On the HX Effects only 157 (masterVolume) has an App
+parameter; the other 14 symbols are -1. So 13 of them can hold the EQ values and the stock file code saves and
+loads them. The stock setter would fail on them (it sends the value to the missing App parameter), so a hook takes
+those ids first.
+
+**Plan (one tool, applied after hiddeneq_patch):**
+
+- 13 ids: 150..156 and 158..163 = On/Off, Low Freq, Low Q, Low Gain, Mid Freq, Mid Q, Mid Gain, High Freq, High Q,
+  High Gain, Low Cut, High Cut, Level.
+- Hooks (detours at the first instruction of each function, for those ids only; every other id runs the stock code):
+  set (store type + value in the record, set the dirty flag, send it to the EQ: getParam(modelSlot, name) + set,
+  On/Off as the harness's bypassMode 0 / 3); range (min / max / default from Entry 3's Parametric EQ, On/Off 0..1);
+  display type (as the block's knobs: Hz, Q, dB, so the steps feel like the EQ block's); value text; reset to
+  default.
+- The EQ set-up hook (hiddeneq) keeps the slot and modelSlot handles and applies the 13 stored values, defaults if
+  none (on, flat), instead of the fixed High Cut 1 kHz.
+- Global Settings: 13 new items (the item tables have 36 entries and only 4 spares, so the tables are copied into
+  the segment with 49 entries and their references repointed), the Ins/Outs list copied with 7 rows (2 stock + 5),
+  Ins/Outs rows 2 -> 7.
+
+**To check before building**: the loader of the DSP-globals file keeps every element (not only those with an App
+parameter); the boot restore loop stops at the first failing set (so a hook failure would also skip Master
+Volume); the record's range format; the block knobs' display types and their value text function.
+
+**Revised (2026-12-05): the user asked for the HX Stomp's arrangement** (helixhelp.com "Global EQ": Menu >
+Global EQ; bands Low Cut, Low, Mid, High, High Cut, each with its knobs; press to switch on/off; ACTION > Reset EQ),
+and chose "Stomp layout on a page" over writing a new screen from scratch:
+
+- A "Global EQ" entry in the HX Effects Menu (fsMenuView.c, footswitch driven: switch codes 0x0a.. go through the
+  table at 0x28089eb4; several do nothing) that opens Global Settings at a seventh page, "Global EQ" (as E2's
+  MODE + FS3 opens view 8 at a page and row).
+- That page instead of Ins/Outs rows, one row per band: On/Off, Low Cut, High Cut | Low Freq, Low Q, Low Gain |
+  Mid Freq, Mid Q, Mid Gain | High Freq, High Q, High Gain | Level, Reset EQ.
+- The values, hooks and saving as above (13 unused DSP globals). Reset EQ sets all 13 to their defaults (on, flat).
+- New for the page: the seventh page in every per-page table of fsGlobalsView (rows, item lists, page names /
+  tabs), and the Menu entry. Not yet studied: how the Globals view draws its page tabs and names, and the Menu's
+  free switch positions and its icons / labels.
+- Globals view tables and their references (stock 3.80): rows/page 0x280a3f00 (read at 0x28088240, 0x28088bb8);
+  per-page item lists 0x280a3c30 (Ins/Outs), 0x280a3c2c, 0x280a3c4c, 0x280a3c58, 0x280a3c44, 0x280a3c38, each
+  referenced twice (0x28087ccc's pool 0x28087d24..38, the pointer table 0x280a3b84..98); 0x28087ccc maps page
+  1..5 by tbb and anything else to Ins/Outs, so page 6 needs a hook there; item ids 0x280a3b9c (5 references),
+  labels 0x280a3c60, style 0x280a3d80, ring max 0x280a3da4, ring min 0x280a3e34 (one each, 0x2808813c..54). Row
+  navigation 0x28088ad6 / 0x28088af2 bounds by rows/page. On the unit (user, 2026-12-05): only FS4..FS6 select
+  Global Settings pages, and no footswitch is free for a new page, so the Global EQ page is reached only from the
+  Menu entry (none of the page switches is changed).
+
+**Final placement (user, 2026-12-05): back to rows on Ins/Outs, straight after Master Volume's row** (no Menu
+entry, no seventh page). Ins/Outs: row 1 Input Level, Output Level, Send/Retrn1; row 2 Send/Retrn2, Master Volume,
+(empty, as now); then the EQ in the Stomp's band order: row 3 On/Off, Low Cut, High Cut; row 4 Low Freq, Low Q,
+Low Gain; row 5 Mid Freq, Mid Q, Mid Gain; row 6 High Freq, High Q, High Gain; row 7 Level, Reset EQ. Ins/Outs
+rows 2 -> 7; its item list moves to the segment; 14 new items (13 values + Reset EQ). The Menu and page notes above
+are not needed.
+
+**Built (2026-12-05): `tools/globaleq_settings_patch.py`** on d07ffeb3 -> `..._Combo_GlobalEQ.hxf`, MD5 2625c093...,
+verified ALL OK; not flashed. Checked before building (stock 3.80):
+
+- DSP global records at 0x2819eda4, 0x2c bytes: {+0 App symbol, +4 type, +8 value, +0xc 32-byte parameter info:
+  +0x14 symbol, +0x18 type, +0x1c DSP handle, +0x20 min, +0x24 max, +0x28 default} (Master Volume's read live:
+  0x1023, float 1.0, handle 0x2e, 0..1, default 1.0). The info is what 0x280ecc10 returns for a parameter.
+- The file loader (0x280c71c0) stores every array element into the records by position, no App-parameter check;
+  the writer saves {type, value} of all 15; the boot restore (0x280c744c) gets and sets 150..164 (source 8) and
+  stops at the first failing set.
+- Range 0x280e99a0 copies the record's info; display type 0x280e9964 is 1 for 150..203; a float then steps by the
+  parameter's DSP display type (0x280f705c -> 0x280f6604), as a block knob does; a bool steps without it.
+- Value text: 0x280f75b8(ctx, info, value, buffer, length, 1) is the block-value formatter (by display type); the
+  context getter 0x280f9c00 reads 0x281a1708. The stock setter ends with 0x28107130(0, id, value).
+- The inner setter 0x280e9234 is reached by the knob (via 0x280e98d4), by a knob press (0x280e98f0 with the
+  record's default; return address 0x280e9941) and by the boot restore.
+
+What it does: see the tool's header. The EQ (hidden, `fx.9` -> `post.8`, stereo harness) gets its 12 values and
+On/Off from DSP globals 150..156 and 158..163 (164 = Reset EQ), five rows on Ins/Outs after Master Volume. Not
+handled yet: a factory reset leaves the EQ values as they were (0x280ea9fc skips records without an App
+parameter); HX Edit gets the stock change notice for these ids and may not know them.
+
+**First flash (2025c093... -> correction: 2625c093..., 2026-12-05)**: froze on the first EQ screen. The boot
+(0x280eaec0) clears the DSP-global records with a memset after the DSP set-up, then 0x280ea9fc, the file load
+(0x280c7ad0) and the restore (0x280c74d0 -> 0x280c744c), so the infos must be (re)written at the restore loop's start;
+and 0x280f75b8 never returns for an info type outside 1..3 (`b .` at 0x280f7640), so the value text must check the
+type first. Both fixed in 5cf8894c... (also: the Global Settings factory reset at 0x28088898 runs 0x280ea9fc and the
+restore, so it now passes through the same fill).
