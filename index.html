@@ -171,11 +171,17 @@
   .chip { font: 600 11.5px/1 var(--font-mono); padding: 5px 7px; border-radius: 999px; background: var(--bg); color: var(--muted); border: 1px solid var(--line); }
   .chip.ok { background: var(--ok-soft); color: var(--ok); border-color: transparent; }
   .chip.warn { background: var(--warn-soft); color: var(--warn); border-color: transparent; }
+  .rename { grid-column: 2 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; min-width: 0; font-size: 13px; color: var(--muted); }
+  .rename input {
+    flex: 1 1 16em; min-width: 0; max-width: 28em; font: 400 14px/1.3 var(--font-ui); padding: 6px 8px;
+    border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--ink);
+  }
+  .rename .shows { font-family: var(--font-mono); }
   .err { grid-column: 2 / -1; color: var(--bad); background: var(--bad-soft); padding: 8px 10px; border-radius: 8px; font-size: 14px; }
   .actions { grid-row: span 2; display: flex; gap: 6px; align-items: center; }
   @media (max-width: 520px) {
     .row { grid-template-columns: 32px minmax(0, 1fr); }
-    .meta, .err { order: 1; }
+    .meta, .err, .rename { order: 1; }
     .actions { grid-column: 1 / -1; grid-row: auto; order: 2; }
     .actions .btn.primary { flex: 1; }
   }
@@ -435,7 +441,8 @@
       <span class="n">4</span>
       <h2 id="h4s">Add your NAM captures</h2>
       <p>The HX Effects plays NAM captures from its User IR slots. First turn each <b>.nam</b> into a <b>.wav</b>, then
-        send it to a slot, from this page or with HX Edit.</p>
+        send it to a slot, from this page or with HX Edit. You can give each capture a new name first: NAM's Model knob
+        shows its first 9 characters, so put what tells your captures apart at the start.</p>
     </div>
     <label class="drop" id="drop">
       <svg class="jack" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -940,7 +947,11 @@
 
   // ---- Step 4: captures (nam2ir-core.js) ----
   var items = [];
-  function wavName(name) { return name.replace(/\.nam$/i, "") + ".wav"; }
+  var KNOB_CHARS = 9;              // what NAM's Model knob shows of a slot's name (tools/namnames_patch.py MAX_CHARS)
+  function baseName(it) { return it.name.replace(/\.nam$/i, ""); }
+  // the name on the unit: what the user typed, else the file's name
+  function unitName(it) { var s = (it.label == null ? "" : it.label).trim(); return (s || baseName(it)).slice(0, 60); }
+  function wavName(it) { return unitName(it).replace(/[\\/:*?"<>|]/g, "_") + ".wav"; }
   function draw() {
     var list = $("list");
     Array.prototype.slice.call(list.querySelectorAll(".row")).forEach(function (r) { r.remove(); });
@@ -954,13 +965,14 @@
       var row = el("div", "row" + (it.wav ? "" : " bad"));
       row.appendChild(el("span", "mark", it.wav ? "✓" : "!"));
       var name = el("div", "name", it.name);
-      if (it.wav) name.appendChild(el("span", "out", wavName(it.name)));
+      var out = null;
+      if (it.wav) { out = el("span", "out", wavName(it)); name.appendChild(out); }
       row.appendChild(name);
       var actions = el("div", "actions");
       if (it.wav) {
         var dl = el("button", "btn primary", "Download");
         dl.type = "button";
-        dl.addEventListener("click", function () { saveBlob(new Blob([it.wav], { type: "audio/wav" }), wavName(it.name)); markDone(4); });
+        dl.addEventListener("click", function () { saveBlob(new Blob([it.wav], { type: "audio/wav" }), wavName(it)); markDone(4); });
         actions.appendChild(dl);
       }
       var rm = el("button", "btn icon", "✕");
@@ -976,6 +988,27 @@
         if (it.info.matchDb != null) meta.appendChild(el("span", "chip", "level " + (it.info.matchDb >= 0 ? "+" : "") + it.info.matchDb.toFixed(1) + " dB"));
         (it.info.warnings || []).forEach(function (w) { meta.appendChild(el("span", "chip warn", w)); });
         row.appendChild(meta);
+        // optional new name: used for the slot when sending and for the downloaded .wav (HX Edit takes its name)
+        var rn = el("label", "rename");
+        rn.appendChild(el("span", null, "Name on the unit"));
+        var inp = el("input");
+        inp.type = "text"; inp.maxLength = 60; inp.value = unitName(it); inp.spellcheck = false;
+        inp.setAttribute("aria-label", "Name on the unit for " + it.name);
+        var shows = el("span", "shows");
+        var hint = function () {
+          shows.textContent = "Model shows: " + unitName(it).slice(0, KNOB_CHARS);
+          out.textContent = wavName(it);
+        };
+        inp.addEventListener("input", function () {
+          it.label = inp.value;
+          hint();
+          if (sendPlanData && !sendBusy) { sendPlanData = null; $("sendStatus").hidden = true; }   // send it again with the new name
+        });
+        inp.addEventListener("blur", function () { inp.value = unitName(it); });
+        hint();
+        rn.appendChild(inp);
+        rn.appendChild(shows);
+        row.appendChild(rn);
       } else {
         row.appendChild(el("div", "err", it.error));
       }
@@ -1001,7 +1034,7 @@
   $("clear").addEventListener("click", function () { items = []; draw(); });
   $("all").addEventListener("click", function () {
     items.filter(function (it) { return it.wav; }).forEach(function (it, k) {
-      setTimeout(function () { saveBlob(new Blob([it.wav], { type: "audio/wav" }), wavName(it.name)); }, 400 * k);
+      setTimeout(function () { saveBlob(new Blob([it.wav], { type: "audio/wav" }), wavName(it)); }, 400 * k);
     });
     markDone(4);
   });
@@ -1025,7 +1058,7 @@
     $("slotsShow").disabled = sendBusy || (typeof slotsBusy !== "undefined" && slotsBusy) || !hasUsb;
     $("firstSlot").disabled = sendBusy;
   }
-  function slotName(it) { return it.name.replace(/\.nam$/i, "").slice(0, 60); }
+  function slotName(it) { return unitName(it); }
   function sendErr(e) {
     sendLog("\nerror (" + (e.code || "?") + "): " + e.message + "\n");
     var msg = e.code === "busy" ? "Another program is using the HX Effects. Quit HX Edit and Line 6 Updater, then try again." :
