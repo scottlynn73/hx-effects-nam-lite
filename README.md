@@ -146,6 +146,20 @@ name is the one the slot got when the capture was imported (HX Edit's Impulses t
 `rename`). Only what is shown changes: presets still store the slot number, and renaming a slot renames it in every
 preset that uses it. HX Edit still shows numbers.
 
+**Input gate** (in every build): a noise gate on your input, for every preset, like the HX Stomp's Input block gate.
+It's a Noise Gate right after the input, before your first block, so it cuts noise from your guitar and pedals
+without cutting delay and reverb tails. It doesn't take one of the 9 block places and doesn't show in presets or HX
+Edit. Its controls are one more screen on Global Settings → Ins/Outs, after the Global EQ:
+
+| Screen | Knob 1 | Knob 2 | Knob 3 |
+|---|---|---|---|
+| 8 | Gate On/Off | Gate Thresh (−96 to 0 dB) | Gate Decay (10 to 1000 ms) |
+
+It starts off (−48 dB, 500 ms when you switch it on). Pressing a knob resets it. Settings are kept through power
+cycles, saved a few seconds after a change like the EQ's. Blocks you place before the split keep their order, after
+the gate. A preset with all nine blocks before the split uses the gate's place, so it plays without the gate until
+the next power-up.
+
 ## Limits
 
 - HX Edit can't edit NAM, the amps, the cabs or the effects ("code −8200"): use the unit or the preset builder. IR
@@ -195,7 +209,7 @@ Python 3.10+ and `make` with a C compiler (`xcode-select --install` on a Mac, `b
 4. **Build**: `python build.py nam`, `amps` or `full` (NAM + Amps + Effects), into `build/`. It takes a few
    minutes (the full one about ten) and prints the MD5 and the flash command. Every build has the real gear names,
    nocaseguy's faster DSP code (with lower DSP charges for the blocks it makes lighter), Master Volume, its MODE +
-   FS3 shortcut, the Global EQ and the capture names.
+   FS3 shortcut, the Global EQ, the capture names and the input gate.
    Flash only an image that ends `verified ALL OK`.
 5. **Back up** your presets and IRs in HX Edit, then close HX Edit.
 6. **Flash** with Line 6 Updater (**Choose File** → your image), or `python tools/flash.py flash build/<image>.hxf`

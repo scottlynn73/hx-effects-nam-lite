@@ -5,13 +5,13 @@ and prints the MD5 of one of three images, each with NAM on the mono Regal Bass 
 Mod/Chorus Echo. **Since 2026‑12‑05 every flavour also always has**, with no flags: real gear names, nocaseguy's
 DSP rewrites (patch list in `tools/dsp_opt/patch.json`) and the lower charges, Master Volume (Global Settings >
 Ins/Outs), the MODE + FS3 shortcut to it, the Global EQ (five more Ins/Outs screens) and the capture names (NAM's
-Model knob shows the IR slot's name), plus the tuner sharps:
+Model knob shows the IR slot's name), since 2026‑12‑07 the input gate (one more Ins/Outs screen), plus the tuner sharps:
 
 | Mode | Contents | Pipeline | Output | MD5 |
 |---|---|---|---|---|
-| `nam` | NAM + Click | `build_nam_click.py --nam-host regal` | `build/HX_Effects_v3.80.0_NAM.hxf` | `fed0c13f…` |
-| `amps` | + Line 6's 111 HX Stomp amps (Distortion → Amps), 112 preamps (EQ → Preamps), 41 cabs | the above, then `build_amps.py --set all --preamps all --cabs all --base-file …` | `…_NAM_Amps.hxf` | `bbbf3379…` |
-| `full` | + the effects (Geiger, Commander, Corrupt, Ottobit, Doom Chug, Drum Chapel, …) | `build_all.py`, then `build_amps.py` | `…_NAM_Amps_Effects.hxf` | `03fb870e…` |
+| `nam` | NAM + Click | `build_nam_click.py --nam-host regal` | `build/HX_Effects_v3.80.0_NAM.hxf` | `25630486…` |
+| `amps` | + Line 6's 111 HX Stomp amps (Distortion → Amps), 112 preamps (EQ → Preamps), 41 cabs | the above, then `build_amps.py --set all --preamps all --cabs all --base-file …` | `…_NAM_Amps.hxf` | `7a110d06…` |
+| `full` | + the effects (Geiger, Commander, Corrupt, Ottobit, Doom Chug, Drum Chapel, …) | `build_all.py`, then `build_amps.py` | `…_NAM_Amps_Effects.hxf` | `bb1a0fc5…` |
 
 Then, in every mode: tuner sharps, real names, DSP rewrites, lower charges, Master Volume, the combo, the Global EQ,
 the capture names (each its own checked tool, see build.py). All three rebuilt with `build.py <mode> --quick` on
@@ -1342,3 +1342,52 @@ The code (STOCK_AMPS, `patch_amp.effects_allow_amps`, browser btype, verify chec
 version is in commit 8107954 (the amp-block version was never committed). Its US Small Tweed default is reverted: the default image is the
 no-amp one again (7b291b5f…).
 
+
+## 2026-12-07: Input gate, test image 1 (works on the unit; not in build.py)
+
+Study: docs/global-gate-findings.md. `tools/inputgate_patch.py BASE.hxf` -> `<base>_Gate1.hxf`: a Noise Gate (Stereo)
+in pool slot `fx.10`, linked into `pre.0` (runs straight after the input), and the app's pre zone shifted by one
+(entry k -> pre.(k+1), entry 8 -> pre.0) so presets never reach pre.0. Only Entry 0: the `bl` at 0x280f93f2 now calls
+a segment at 0x29044000 that calls the Global EQ's set-up first. Fixed test setting: Threshold -30 dB, Decay 0.1 s;
+no settings rows.
+
+- Built on Full 03fb870e: `build/HX_Effects_v3.80.0_NAM_Amps_Effects_Gate1.hxf`, MD5 `2eee19a0…`, verified ALL OK
+  (emulated: the 14 DSP calls, the shift, a failure at every call, a busy pre zone, no flows).
+- **On the unit (2026-12-07):** BOOTED (121 s), no HardFault. `memwin.py peek 0x29044000 32`: 'GAT1', step 15,
+  result 0, preSize 0, busy 0, pre.0 handles 0x28115b70 / 1, slot 0x28116390. GLEQ step 9 as before. Flow 0 at
+  0x282a29e8: pre entries hold pre.1..8 then pre.0, no records or flags; sizes pre 0 / post 0 / upper 9.
+  **User: the gate works.** Not yet tried: a preset with blocks before the split.
+- Unit now runs `2eee19a0…` (Full + Gate1). Next stage (not started): On/Off, Threshold, Decay on Ins/Outs, values
+  packed into DSP global 164 (Reset EQ's unused value); decide what happens with nine blocks before the split.
+
+## 2026-12-07: Input gate, settings stage (built, verified, not flashed)
+
+`tools/inputgate_patch.py` now builds the gate with its settings (test image 1's fixed version is replaced; suffix
+`_Gate`). Ins/Outs row 8: Gate On/Off | Gate Thresh (-96..0 dB, 1 dB steps) | Gate Decay (10..1000 ms, 10 ms steps);
+defaults Off, -48 dB, 500 ms. Ids 165..167 with records in the segment (0x29044040); get / range / reset-to-default
+hooked for them (0x280e98b8, 0x280e99a0, 0x280e98f0); the setter, restore start and value text are chained in front
+of the Global EQ's. Saved packed into DSP global 164 (Reset EQ's record): {int, 0x5A << 24 | on << 16 | (thr + 96)
+<< 8 | decay}; the restore start keeps 164's loaded value before the EQ's fill clears it, and the restore loop's
+set(164, source 8) puts it back into the records, the gate and 164. Threshold / Decay go to the gate as floats from
+tables; their text comes from tables ("-48dB", "500ms").
+- Built on Full 03fb870e: `build/HX_Effects_v3.80.0_NAM_Amps_Effects_Gate.hxf`, MD5 `7ef06c51…`, verified ALL OK
+  (every hook emulated; three deliberately broken variants caught).
+- To check on the unit: row 8 shows and turns; On/Off switches the gate; values survive a power cycle (wait a few
+  seconds after a change); EQ and Master Volume still saved; a press resets a gate knob to its default.
+- **On the unit (2026-12-07), image `7ef06c51…`:** booted (120 s), no fault; set-up step 12. User: row 8, On/Off,
+  Threshold, Decay, presses all work, **but the gate values did not survive a restart** (EQ fine). Read after the
+  restart: the value kept at restore start was 1. The file keeps a bool as true / false, so `{bool, packed}` came back
+  as 1. Fixed: 164 now holds `{int, 0x5A << 24 | ...}` (marker below 0x80 so it stays a positive int). Rebuilt:
+  `…_Gate.hxf` MD5 `bb1a0fc5…`, verified ALL OK. Not flashed yet.
+- **On the unit (2026-12-07), image `bb1a0fc5…`:** booted (120 s), no fault. User: **the gate settings are kept over
+  a restart.** Read after it: the value loaded at boot was 0x5a016064 (On, 0 dB, 1000 ms), restores 1; later the
+  records and 164 read the defaults again (knobs reset by a press, presumably). The unit runs `bb1a0fc5…` (Full +
+  Gate). Not in build.py; not yet tried: a preset with blocks before the split.
+
+## 2026-12-07: Input gate in every build
+
+build.py runs `tools/inputgate_patch.py` last (after the capture names) in every flavour. Builds: nam `25630486…`,
+amps `7a110d06…`, full `bb1a0fc5…` (byte for byte the image the user tested gate saving on), all verified ALL OK.
+Setup page: recipes remade (Node rebuilds all three MD5s from stock), "Input gate" added to "Every build also
+includes"; PLAYED = full only (nam and amps with the gate not yet played). README: an "Input gate" section after
+Capture names; the build step lists it.

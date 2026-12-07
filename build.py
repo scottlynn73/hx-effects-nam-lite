@@ -38,6 +38,9 @@ Every flavour also has (since 2026-12-05; each checked byte by byte and run in a
   Q, Gain | Level, Reset EQ), saved with the DSP globals, starting on and flat (tools/globaleq_settings_patch.py).
 - Capture names: NAM A2 Lite's Model knob shows the User IR slot's name (9 characters) or <EMPTY> instead of the
   slot number, on the block edit screen and in Pedal Edit; display only (tools/namnames_patch.py).
+- An input gate (Noise Gate, stereo) straight after the input, before every block, outside the 9 block places, with
+  Gate On/Off, Threshold and Decay as a row on Ins/Outs after the EQ, saved with the DSP globals, starting off
+  (tools/inputgate_patch.py, since 2026-12-07).
 Before the build, build_effects.py and build_click.py make the single NAM and Click images the verifiers
 compare against; --quick skips them when they already exist. Options after -- go to the builder, e.g.
 `python3 build.py full -- --with commander` (fewer effects) or `python3 build.py nam -- --nam-host ir`.
@@ -146,10 +149,11 @@ def main():
     if 'ALL OK' not in lines[-1]:
         sys.exit('\nbuild.py: the charge patch FAILED its check: do not flash it.')
     out = os.path.join(HERE, lines[-3].strip())
-    # Master Volume, its MODE + FS3 shortcut, the Global EQ and the capture names: in every flavour (since
-    # 2026-12-05), in this order
+    # Master Volume, its MODE + FS3 shortcut, the Global EQ, the capture names (since 2026-12-05) and the input
+    # gate (since 2026-12-07): in every flavour, in this order
     for tool, what in (('tools/mastervol_patch.py', 'master volume'), ('tools/mvcombo_patch.py', 'switch combo'),
-                       ('tools/globaleq_settings_patch.py', 'Global EQ'), ('tools/namnames_patch.py', 'capture names')):
+                       ('tools/globaleq_settings_patch.py', 'Global EQ'), ('tools/namnames_patch.py', 'capture names'),
+                       ('tools/inputgate_patch.py', 'input gate')):
         log = step([tool, os.path.relpath(out, HERE)], quiet=True)
         lines = log.splitlines()
         print('\n'.join(lines[:-3]))
