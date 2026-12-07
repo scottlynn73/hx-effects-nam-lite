@@ -146,14 +146,17 @@
   @media (max-width: 700px) { .subbar { flex-direction: column; align-items: stretch; } :root { --cell: 30px; } }
   .visits { display: flex; align-items: center; gap: 8px; margin: 0 12px 20px; flex-wrap: wrap; }
   .visits img { display: block; }
-  .visits .donate { display: inline-block; height: 20px; line-height: 20px; padding: 0 9px; border-radius: 3px;
-    background: #0070ba; color: #fff; font: 600 11px/20px Verdana, Geneva, sans-serif; text-decoration: none; }
-  .visits .donate:hover { background: #005ea6; }
+  .charity { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 14px; padding: 10px 16px;
+    background: #3a2a06; border-bottom: 1px solid #6b4f12; color: #ffe7b0; font-size: 14px; line-height: 1.4; text-align: center; }
+  .charity a { color: #fff; text-decoration: underline; }
+  .charity a.give { text-decoration: none; background: #ffc23d; color: #1d1400; font-weight: 700; padding: 6px 14px; border-radius: 6px; white-space: nowrap; }
+  .charity a.give:hover { background: #ffd36e; }
 </style>
 </head>
 <body>
+<div class="charity"><span>Find these tools useful? I'm collecting for <a href="https://www.nordoff-robbins.org.uk/" target="_blank" rel="noopener">Nordoff and Robbins</a>, the UK's music therapy charity. Donations go straight to them.</span><a class="give" href="https://www.nordoff-robbins.org.uk/donate/" target="_blank" rel="noopener">Donate to Nordoff and Robbins</a></div>
 <div id="app"></div>
-<div class="visits"><img src="https://visitor-badge.laobi.icu/badge?left_text=visits&page_id=scottlynn73.hx-effects-nam-lite.groove-editor" alt="page visits" height="20" referrerpolicy="no-referrer"><a class="donate" href="https://www.paypal.com/donate/?hosted_button_id=L5QJ6AJHQA75U" target="_blank" rel="noopener">Donate via PayPal</a></div>
+<div class="visits"><img src="https://visitor-badge.laobi.icu/badge?left_text=visits&page_id=scottlynn73.hx-effects-nam-lite.groove-editor" alt="page visits" height="20" referrerpolicy="no-referrer"></div>
 <div id="toast" role="status" aria-live="polite"></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/spark-md5/3.0.2/spark-md5.min.js"></script>
 <!-- ?v=: change it whenever these files change, so a browser never runs an old copy beside a new page -->
