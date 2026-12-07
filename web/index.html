@@ -220,6 +220,11 @@
   footer a { color: inherit; }
   footer .disclaimer { margin: 0 0 8px; line-height: 1.5; }
   footer .disclaimer b { color: var(--text); }
+  footer .visits { margin-top: 6px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  footer .visits img { display: block; }
+  footer .visits .donate { display: inline-block; height: 20px; line-height: 20px; padding: 0 9px; border-radius: 3px;
+    background: #0070ba; color: #fff; font: 600 11px/20px Verdana, Geneva, sans-serif; text-decoration: none; }
+  footer .visits .donate:hover { background: #005ea6; }
   @media (prefers-reduced-motion: reduce) { * { transition: none !important; } html { scroll-behavior: auto; } }
   .top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
   .xlang { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 13px; }
@@ -682,6 +687,7 @@
     <span>Based on <a href="https://github.com/nocaseguy/hx-stomp-nam-lite">hx-stomp-nam-lite</a>; Lighter DSP ports its
       bit-exact DSP rewrites by nocaseguy. GPL-3.0-or-later.
       <a href="https://github.com/scottlynn73/hx-effects-nam-lite">Source</a>.</span>
+    <span class="visits"><img src="https://visitor-badge.laobi.icu/badge?left_text=visits&page_id=scottlynn73.hx-effects-nam-lite.setup" alt="page visits" height="20" referrerpolicy="no-referrer"><a class="donate" href="https://www.paypal.com/donate/?hosted_button_id=L5QJ6AJHQA75U" target="_blank" rel="noopener">Donate via PayPal</a></span>
   </footer>
 </div>
 
