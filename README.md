@@ -1,5 +1,12 @@
 # HX Effects: NAM, Amps and Effects
 
+> [!IMPORTANT]
+> ## Find these tools useful? I'm collecting for [Nordoff and Robbins](https://www.nordoff-robbins.org.uk/), the UK's music therapy charity.
+>
+> Donations go straight to them.
+>
+> ### [Donate to Nordoff and Robbins →](https://www.nordoff-robbins.org.uk/donate/)
+
 ![An HX Effects running a Tweed Blues Brt amp and two NAM A2 Lite blocks](docs/images/hx-effects.jpg)
 
 This repo adds amp and cab modelling to the Line 6 HX Effects:
