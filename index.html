@@ -222,9 +222,6 @@
   footer .disclaimer b { color: var(--text); }
   footer .visits { margin-top: 6px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
   footer .visits img { display: block; }
-  footer .visits .donate { display: inline-block; height: 20px; line-height: 20px; padding: 0 9px; border-radius: 3px;
-    background: #0070ba; color: #fff; font: 600 11px/20px Verdana, Geneva, sans-serif; text-decoration: none; }
-  footer .visits .donate:hover { background: #005ea6; }
   @media (prefers-reduced-motion: reduce) { * { transition: none !important; } html { scroll-behavior: auto; } }
   .top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
   .xlang { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 13px; }
@@ -243,10 +240,16 @@
   #slotsTable td:nth-child(2) { overflow-wrap: anywhere; }
   #slotsTable .btn { padding: 6px 9px; font-size: 13px; }
   #slotsTable tr.empty td { color: var(--muted); }
+  .charity { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 14px; padding: 10px 16px;
+    background: #3a2a06; border-bottom: 1px solid #6b4f12; color: #ffe7b0; font-size: 14px; line-height: 1.4; text-align: center; }
+  .charity a { color: #fff; text-decoration: underline; }
+  .charity a.give { text-decoration: none; background: #ffc23d; color: #1d1400; font-weight: 700; padding: 6px 14px; border-radius: 6px; white-space: nowrap; }
+  .charity a.give:hover { background: #ffd36e; }
 </style>
 
 </head>
 <body>
+<div class="charity"><span>Find these tools useful? I'm collecting for <a href="https://www.nordoff-robbins.org.uk/" target="_blank" rel="noopener">Nordoff and Robbins</a>, the UK's music therapy charity. Donations go straight to them.</span><a class="give" href="https://www.nordoff-robbins.org.uk/donate/" target="_blank" rel="noopener">Donate to Nordoff and Robbins</a></div>
 <div class="wrap">
   <header>
     <span class="eyebrow">HX Effects · NAM, Amps and Effects</span>
@@ -687,7 +690,7 @@
     <span>Based on <a href="https://github.com/nocaseguy/hx-stomp-nam-lite">hx-stomp-nam-lite</a>; Lighter DSP ports its
       bit-exact DSP rewrites by nocaseguy. GPL-3.0-or-later.
       <a href="https://github.com/scottlynn73/hx-effects-nam-lite">Source</a>.</span>
-    <span class="visits"><img src="https://visitor-badge.laobi.icu/badge?left_text=visits&page_id=scottlynn73.hx-effects-nam-lite.setup" alt="page visits" height="20" referrerpolicy="no-referrer"><a class="donate" href="https://www.paypal.com/donate/?hosted_button_id=L5QJ6AJHQA75U" target="_blank" rel="noopener">Donate via PayPal</a></span>
+    <span class="visits"><img src="https://visitor-badge.laobi.icu/badge?left_text=visits&page_id=scottlynn73.hx-effects-nam-lite.setup" alt="page visits" height="20" referrerpolicy="no-referrer"></span>
   </footer>
 </div>
 
