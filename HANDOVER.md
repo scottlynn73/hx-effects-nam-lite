@@ -11,7 +11,7 @@ Model knob shows the IR slot's name), since 2026‑12‑07 the input gate (one m
 |---|---|---|---|---|
 | `nam` | NAM + Click | `build_nam_click.py --nam-host regal` | `build/HX_Effects_v3.80.0_NAM.hxf` | `25630486…` |
 | `amps` | + Line 6's 111 HX Stomp amps (Distortion → Amps), 112 preamps (EQ → Preamps), 41 cabs | the above, then `build_amps.py --set all --preamps all --cabs all --base-file …` | `…_NAM_Amps.hxf` | `7a110d06…` |
-| `full` | + the effects (Geiger, Commander, Corrupt, Ottobit, Doom Chug, Drum Chapel, …) | `build_all.py`, then `build_amps.py` | `…_NAM_Amps_Effects.hxf` | `bb1a0fc5…` |
+| `full` | + the effects (Geiger, Commander, Corrupt, Ottobit, Doom Chug, Drum Chapel, …) | `build_all.py`, then `build_amps.py` | `…_NAM_Amps_Effects.hxf` | `5f41d2e8…` |
 
 Then, in every mode: tuner sharps, real names, DSP rewrites, lower charges, Master Volume, the combo, the Global EQ,
 the capture names (each its own checked tool, see build.py). All three rebuilt with `build.py <mode> --quick` on
@@ -1391,3 +1391,11 @@ amps `7a110d06…`, full `bb1a0fc5…` (byte for byte the image the user tested 
 Setup page: recipes remade (Node rebuilds all three MD5s from stock), "Input gate" added to "Every build also
 includes"; PLAYED = full only (nam and amps with the gate not yet played). README: an "Input gate" section after
 Capture names; the build step lists it.
+
+**Doom Chug quieter by default (2026-12-08).** Users reported a scare from Doom Chug's volume when scrolling past
+it: the drone goes straight out at Level × about full scale, and Level defaulted to 50%. The default is now 10% (about
+14 dB down): `DOOMCHUG_PARAMS` in build_all.py (the firmware's model default, which the preset builder also reads
+from the file), with effects/doomchug/params.json and doomchug.c's descriptor kept in step (the SHARC kernel is
+untouched). Greasy Strangler's identical Level line was left at 50%. Saved presets keep their own Level. `build.py
+full` → MD5 `5f41d2e8…`, verified ALL OK; web/recipe-full.bin remade (Node rebuilds all three MD5s). Not flashed or
+played yet, so the setup page's PLAYED is now empty.

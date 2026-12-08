@@ -12,7 +12,7 @@ static const FxParamDesc PARAMS[Q_NPARAMS] = {
     { "warble",  "Warble",  FX_CONTINUOUS, 0.0f, 1.0f,  0.5f,  "", "immediate" },
     { "fuzz",    "Fuzz",    FX_CONTINUOUS, 0.0f, 1.0f,  0.3f,  "drive 1x .. 40x into the clip", "immediate" },
     { "tone",    "Tone",    FX_CONTINUOUS, 0.0f, 1.0f,  0.25f, "", "immediate" },
-    { "level",   "Level",   FX_CONTINUOUS, 0.0f, 1.0f,  0.5f,  "x (shown as %)", "immediate" },
+    { "level",   "Level",   FX_CONTINUOUS, 0.0f, 1.0f,  0.1f,  "x (shown as %)", "immediate" },
 };
 
 #define NIB(a, b, c, d, e, f, g, h) \

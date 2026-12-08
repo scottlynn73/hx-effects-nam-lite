@@ -150,7 +150,7 @@ DOOMCHUG_PARAMS = (    # as GEIGER_PARAMS; the kernel reads words 5..11 and 13 (
     (5, 9,  'HD2_AmpLine6Clarity', 'Mid', 'Warble', 'Warble', 'knob', (0.0, 1.0), 0.5),
     (6, 10, 'HD2_AmpLine6Clarity', 'Treble', 'Fuzz', 'Fuzz', 'knob', (0.0, 1.0), 0.3),
     (7, 11, 'HD2_AmpLine6Clarity', 'Presence', 'Tone', 'Tone', 'knob', (0.0, 1.0), 0.25),
-    (8, 13, 'HD2_AmpLine6Clarity', 'ChVol', 'Level', 'Level', 'percent', (0.0, 1.0), 0.5),
+    (8, 13, 'HD2_AmpLine6Clarity', 'ChVol', 'Level', 'Level', 'percent', (0.0, 1.0), 0.1),   # 0.1: 0.5 was a scare when scrolling past
 )
 BETHBLAHEM_PARAMS = (    # the kernel reads words 5..11 and 13 (effects/bethblahem/sharc); Octave ints 0..4 = octaves down
     (1, 5,  'HD2_DelayMultiPassMono', 'Pattern', 'Octave', 'Octave', LIST,
