@@ -1397,5 +1397,6 @@ it: the drone goes straight out at Level × about full scale, and Level defaulte
 14 dB down): `DOOMCHUG_PARAMS` in build_all.py (the firmware's model default, which the preset builder also reads
 from the file), with effects/doomchug/params.json and doomchug.c's descriptor kept in step (the SHARC kernel is
 untouched). Greasy Strangler's identical Level line was left at 50%. Saved presets keep their own Level. `build.py
-full` → MD5 `5f41d2e8…`, verified ALL OK; web/recipe-full.bin remade (Node rebuilds all three MD5s). Not flashed or
-played yet, so the setup page's PLAYED is now empty.
+full` → MD5 `5f41d2e8…`, verified ALL OK; web/recipe-full.bin remade (Node rebuilds all three MD5s). Flashed
+2026-12-08 with tools/flash.py: booted (main app v3.80, 120 s in all). User played it: Doom Chug
+"much better" when scrolled to. The setup page's PLAYED is { full: true } again.
