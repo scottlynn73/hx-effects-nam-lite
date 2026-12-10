@@ -339,8 +339,9 @@
     if (r.problems.length) { toast(r.problems[0]); return; }
     const all = state.rows.flat().filter(Boolean);
     if (presetLoad(all).load > 100 || all.filter(b => isAmp(byId[b.model])).length > AMP_LIMIT) { toast("Too much for the unit's DSP: take a block out first."); return; }
-    if (!confirm(`Write the editor's preset into ${slotName(n)}, replacing what's saved there, and reload it? ` +
-                 `The sound stops for a moment. It's built for the ${BUILDS[state.build]}: only do this if your unit runs exactly that.`)) return;
+    if (!await ask(`Write the editor's preset into ${slotName(n)}, replacing what's saved there, and reload it? ` +
+                   `The sound stops for a moment. It's built for the ${BUILDS[state.build]}: only do this if your unit runs exactly that.`,
+                   "hxlive-apply-noask", "Apply")) return;
     L.applying = true; L.ready = false; L.pending.clear(); bar();
     status(`Writing ${slotName(n)}…`);
     try {
@@ -387,6 +388,31 @@
     } catch (e) { status("Save failed: " + e.message); }
   }
 
+  // A confirm with "Don't show this again" (kept in localStorage under key): resolves true to go ahead
+  function ask(text, key, okText) {
+    try { if (key && localStorage.getItem(key) === "1") return Promise.resolve(true); } catch (e) { /* no storage */ }
+    return new Promise(resolve => {
+      const shade = el("div", { id: "hxliveask" });
+      const box = el("div", { className: "box" });
+      const tick = el("input", { type: "checkbox" });
+      const lab = el("label"); lab.append(tick, " Don't show this again");
+      const done = ok => {
+        if (ok && tick.checked && key) try { localStorage.setItem(key, "1"); } catch (e) { /* no storage */ }
+        shade.remove(); document.removeEventListener("keydown", onKey, true); resolve(ok);
+      };
+      const onKey = e => { if (e.key === "Escape") { e.preventDefault(); done(false); } };
+      const no = el("button", { onclick: () => done(false) }, "Cancel");
+      const yes = el("button", { className: "warn", onclick: () => done(true) }, okText || "OK");
+      const row = el("div", { className: "row" }); row.append(lab, no, yes);
+      box.append(el("p", {}, text), row);
+      shade.append(box);
+      shade.addEventListener("click", e => { if (e.target === shade) done(false); });
+      document.addEventListener("keydown", onKey, true);
+      document.body.append(shade);
+      yes.focus();
+    });
+  }
+
   // ---------- on / off ----------
   async function start() {
     if (!fwTable()) { toast(`No model table for the ${BUILDS[state.build]}.`); return; }
@@ -418,6 +444,14 @@
   #hxlive .sw.on { background: #ff7a1a; color: #1a1205; }
   #hxlive .warn { background: #ffb020; color: #1a1205; }
   #hxlive .st { flex: 1 1 220px; min-width: 0; opacity: .9; }
+  #hxliveask { position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,.5); }
+  #hxliveask .box { max-width: min(520px, calc(100vw - 32px)); padding: 18px 20px; border-radius: 14px; background: #181a1f; color: #eceef2;
+    font: 14px -apple-system, system-ui, sans-serif; box-shadow: 0 8px 28px rgba(0,0,0,.45); }
+  #hxliveask p { margin: 0 0 16px; line-height: 1.45; }
+  #hxliveask .row { display: flex; gap: 8px; align-items: center; }
+  #hxliveask label { flex: 1; opacity: .85; display: flex; gap: 6px; align-items: center; }
+  #hxliveask button { font: inherit; border: 0; border-radius: 9px; padding: 7px 14px; background: #353a45; color: #eceef2; }
+  #hxliveask .warn { background: #ffb020; color: #1a1205; }
   #hxlivelog { position: fixed; right: 16px; bottom: 76px; z-index: 50; width: min(760px, calc(100vw - 32px)); height: 45vh;
     overflow: auto; margin: 0; padding: 10px; border-radius: 12px; background: rgba(10,11,14,.96); color: #cfd3da;
     font: 11px ui-monospace, Menlo, monospace; white-space: pre-wrap; word-break: break-all; }`;
