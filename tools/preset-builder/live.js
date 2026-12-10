@@ -23,21 +23,16 @@
     // preset is read every pollMs while nothing is queued (reads only; the baseline moves with the editor, so nothing
     // read from the unit is sent back to it)
     follow: true, pollMs: 1000, pollAt: 0, lastBlob: null, editSeq: 0, lastEdit: 0, following: false,
+    debug: false,
   };
   window.HXLIVE = L;                                       // for the browser's console
 
   const sleep = ms => new Promise(r => setTimeout(r, ms));
-  const logLines = [];
   const hex = b => Array.from(b.slice(0, 48), x => x.toString(16).padStart(2, "0")).join("") + (b.length > 48 ? "…" : "");
   const show = v => JSON.stringify(v, (k, x) => x instanceof Uint8Array ? (x.length > 40 ? `<${x.length} bytes>` : txtOrHex(x)) : x);
   const txtOrHex = x => /^[\x20-\x7e]*\0?$/.test(String.fromCharCode(...x)) ? String.fromCharCode(...x).replace(/\0$/, "") : hex(x);
-  function log(m) {
-    const t = new Date().toISOString().slice(11, 23);
-    logLines.push(t + " " + m);
-    if (logLines.length > 3000) logLines.splice(0, logLines.length - 3000);
-    if (logBox && !logBox.hidden) { logBox.textContent = logLines.join("\n"); logBox.scrollTop = logBox.scrollHeight; }
-  }
-  let logBox = null;
+  // the wire log: in the browser's console, with HXLIVE.debug = true
+  function log(m) { if (L.debug) console.log("[live] " + new Date().toISOString().slice(11, 23) + " " + m); }
   const slotName = n => n == null ? "?" : `${Math.floor(n / 4) + 1}${"ABCD"[n % 4]}`;
   const txt = x => (x instanceof Uint8Array ? new TextDecoder().decode(x) : String(x ?? "")).replace(/\0[\s\S]*$/, "");
   const isPreset = b => b && b.length > 10 && String.fromCharCode(...b.slice(1, 9)) === "l6-helix";
@@ -66,8 +61,8 @@
     throw new Error(`no answer to live request ${op}`);
   }
 
-  // Notifications (the second connection) pile up while live: take the complete ones off. They go in the log (repeats
-  // counted, not repeated), which is how changes made on the unit itself were decoded.
+  // Notifications (the second connection) pile up while live: take the complete ones off. They go in the debug log
+  // (repeats counted, not repeated), which is how changes made on the unit itself were decoded.
   function drainNotes(ch) {
     while (ch && ch.rx.length >= 8) {
       const v = new DataView(ch.rx.buffer, ch.rx.byteOffset, 8), n = v.getUint32(4, true);
@@ -341,7 +336,7 @@
     if (presetLoad(all).load > 100 || all.filter(b => isAmp(byId[b.model])).length > AMP_LIMIT) { toast("Too much for the unit's DSP: take a block out first."); return; }
     if (!await ask(`Write the editor's preset into ${slotName(n)}, replacing what's saved there, and reload it? ` +
                    `The sound stops for a moment. It's built for the ${BUILDS[state.build]}: only do this if your unit runs exactly that.`,
-                   "hxlive-apply-noask", "Apply")) return;
+                   APPLY_KEY, "Apply")) return;
     L.applying = true; L.ready = false; L.pending.clear(); bar();
     status(`Writing ${slotName(n)}…`);
     try {
@@ -388,6 +383,7 @@
     } catch (e) { status("Save failed: " + e.message); }
   }
 
+  const APPLY_KEY = "hxlive-apply-noask";
   // A confirm with "Don't show this again" (kept in localStorage under key): resolves true to go ahead
   function ask(text, key, okText) {
     try { if (key && localStorage.getItem(key) === "1") return Promise.resolve(true); } catch (e) { /* no storage */ }
@@ -440,8 +436,6 @@
     font: 14px -apple-system, system-ui, sans-serif; box-shadow: 0 8px 28px rgba(0,0,0,.35); }
   #hxlive button { font: inherit; border: 0; border-radius: 9px; padding: 7px 12px; background: #353a45; color: #eceef2; }
   #hxlive button:disabled { opacity: .4; }
-  #hxlive .sw { background: #353a45; font-weight: 600; }
-  #hxlive .sw.on { background: #ff7a1a; color: #1a1205; }
   #hxlive .warn { background: #ffb020; color: #1a1205; }
   #hxlive .st { flex: 1 1 220px; min-width: 0; opacity: .9; }
   #hxliveask { position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,.5); }
@@ -452,41 +446,38 @@
   #hxliveask label { flex: 1; opacity: .85; display: flex; gap: 6px; align-items: center; }
   #hxliveask button { font: inherit; border: 0; border-radius: 9px; padding: 7px 14px; background: #353a45; color: #eceef2; }
   #hxliveask .warn { background: #ffb020; color: #1a1205; }
-  #hxlivelog { position: fixed; right: 16px; bottom: 76px; z-index: 50; width: min(760px, calc(100vw - 32px)); height: 45vh;
-    overflow: auto; margin: 0; padding: 10px; border-radius: 12px; background: rgba(10,11,14,.96); color: #cfd3da;
-    font: 11px ui-monospace, Menlo, monospace; white-space: pre-wrap; word-break: break-all; }`;
+  #hxlive[hidden] { display: none; }
+  #hxlive .link { background: none; padding: 7px 4px; text-decoration: underline; opacity: .75; }
+  .btn.hxlive-sw.on { background: #ff7a1a; border-color: #ff7a1a; color: #1a1205; font-weight: 700; }`;
   document.head.append(css);
   const el = (tag, attrs, text) => { const e = document.createElement(tag); Object.assign(e, attrs || {}); if (text) e.textContent = text; return e; };
   const root = el("div", { id: "hxlive" });
-  const sw = el("button", { className: "sw", onclick: () => (L.on ? stop() : start()) });
+  // the switch sits in the builder's top bar, beside Send to unit; render() rebuilds the bar, so it's put back each time
+  const sw = el("button", { className: "btn hxlive-sw", title: "Edit the preset running on the unit live: knobs and on/off go to the unit as you change them",
+    onclick: () => (L.on ? stop() : start()) });
   const st = el("span", { className: "st" });
   const bRe = el("button", { onclick: () => reread().catch(e => status(e.message)) }, "Re-read unit");
   const bApply = el("button", { className: "warn", onclick: apply }, "Apply to unit");
   const bSave = el("button", { onclick: saveSlot });
-  logBox = el("pre", { id: "hxlivelog", hidden: true });
-  const bLog = el("button", { onclick: () => { logBox.hidden = !logBox.hidden; log("log opened"); bCopy.hidden = logBox.hidden; } }, "Log");
-  // Copy the whole log (falls back to a selected textarea where navigator.clipboard isn't allowed)
-  const bCopy = el("button", { hidden: true, onclick: async () => {
-    const text = logLines.join("\n");
-    let ok = false;
-    try { await navigator.clipboard.writeText(text); ok = true; } catch (e) { /* fall back */ }
-    if (!ok) {
-      const ta = el("textarea", { value: text }); ta.style.cssText = "position:fixed;left:-9999px;top:0";
-      document.body.append(ta); ta.select(); ta.setSelectionRange(0, text.length);
-      try { ok = document.execCommand("copy"); } catch (e) { ok = false; }
-      ta.remove();
-    }
-    status(ok ? `Copied ${logLines.length} log lines.` : "Couldn't copy the log.");
-  } }, "Copy log");
-  root.append(sw, st, bRe, bApply, bSave, bLog, bCopy);
-  document.body.append(root, logBox);
+  const bAsk = el("button", { className: "link", title: "Ask again before Apply to unit writes the slot",
+    onclick: () => { try { localStorage.removeItem(APPLY_KEY); } catch (e) { /* no storage */ } bar(); } }, "Show Apply warning again");
+  root.append(st, bRe, bApply, bSave, bAsk);
+  document.body.append(root);
+  function placeSwitch() {
+    const tb = document.querySelector("#app .topbar");
+    if (tb && sw.parentNode !== tb) tb.append(sw);
+  }
   function status(m) { L.msg = m; bar(); }
   function bar() {
-    sw.textContent = L.on ? "● Live" : "○ Live";
+    sw.textContent = L.on ? "● Live edit" : "○ Live edit";
     sw.classList.toggle("on", L.on);
     let m = L.msg;
     if (L.on && L.ready && L.structural) m = `Not live (${L.why || "structure changed"}): Apply to unit writes and reloads the preset.`;
-    st.textContent = m || (L.on ? "" : "Turn on to edit the unit live");
+    st.textContent = m || "";
+    root.hidden = !L.on && !m;
+    let skip = false;
+    try { skip = localStorage.getItem(APPLY_KEY) === "1"; } catch (e) { /* no storage */ }
+    bAsk.hidden = !L.on || !skip;
     const idle = L.on && !L.applying;
     bRe.hidden = !L.on; bRe.disabled = !idle;
     bApply.hidden = !(L.on && (L.structural || L.outOfSync)); bApply.disabled = !idle || L.slot == null;
@@ -494,8 +485,13 @@
     bSave.textContent = `Save to ${slotName(L.slot)}`;
   }
   bar();
+  placeSwitch();
 
   // every edit in the builder ends in save(): check it for changes to send
   const builderSave = window.save;
-  window.save = function () { const r = builderSave.apply(this, arguments); try { onEdit(); } catch (e) { console.error(e); } return r; };
+  window.save = function () {
+    const r = builderSave.apply(this, arguments);
+    try { placeSwitch(); onEdit(); } catch (e) { console.error(e); }
+    return r;
+  };
 })();

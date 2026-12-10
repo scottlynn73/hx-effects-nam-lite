@@ -103,7 +103,7 @@ A custom effect goes into an .hlx as the stock block it took over (mono), with i
 
 ## Live editing
 
-`live.js` adds a **Live** switch at the bottom right. Turned on, it keeps one USB session open, opens the preset
+`live.js` adds a **Live edit** button to the top bar, beside Send to unit. Turned on, it keeps one USB session open, opens the preset
 running on the unit, and from then on sends every knob move and block on/off to the unit at once, as HX Edit does
 (type-6 op 30 and op 41: [docs/hxedit-preset-format.md](../../docs/hxedit-preset-format.md), "On the wire").
 - **Following the unit**: block selection, on/off and preset changes made on the unit come back into the editor (the
@@ -118,7 +118,9 @@ running on the unit, and from then on sends every knob move and block on/off to 
   then the live session resumes and checks the editor still matches the unit.
 - A preset with blocks on both paths at the same place can't go live until the page has sent it once (it rearranges
   them).
-- **Log** shows every request, answer and notification (**Copy log** to share it).
+- While live, a bar at the bottom right shows what's happening, with Re-read unit, Apply to unit and Save to slot.
+  Apply's warning has "Don't show this again"; **Show Apply warning again** in that bar brings it back.
+- `HXLIVE.debug = true` in the browser's console logs every request, answer and notification there.
 
 Values are compared as float32, as the unit stores them, so a preset read back matches the editor that built it.
 Tested on an HX Effects (full build): knobs, on/off, Save to slot, Apply after adding a block, and following the unit,
