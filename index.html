@@ -72,6 +72,12 @@
     border: 1px solid color-mix(in srgb, var(--warn) 30%, transparent); font-size: 14.5px;
   }
   .warning b { color: var(--warn); }
+  #fullAck { display: flex; gap: 8px; align-items: flex-start; cursor: pointer; }
+  #fullAck[hidden] { display: none; }
+  #fullAck input { width: 18px; height: 18px; margin: 2px 0 0; accent-color: var(--warn); flex: none; }
+  .checks label.risky { border-color: color-mix(in srgb, var(--warn) 45%, var(--line)); }
+  .checks small.risk { color: var(--ink); margin: 4px 0; }
+  .checks small.risk b { color: var(--warn); }
 
   nav.steps-nav { position: sticky; top: 0; z-index: 2; margin-inline: -4px; padding: 8px 4px; background: var(--bg); }
   nav.steps-nav ol { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
@@ -340,17 +346,28 @@
       <p>Choose what you want, then drop Line 6's file here. The page gives you a new file to install.</p>
     </div>
 
+    <p class="warning"><b>None of these builds comes with support.</b> They're unofficial and experimental, and you
+      install them at your own risk; if something goes wrong, <a href="#recovery">Rescue</a> puts Line 6's firmware back.
+      The more a build adds, the more it changes and the more can go wrong.</p>
     <div class="checks" id="buildPick" role="radiogroup" aria-label="What to install">
       <label><input type="radio" name="build" value="nam"><span><b>NAM only</b>
         <small>NAM A2 Lite (plays your .nam captures) and Click, a metronome.</small></span></label>
-      <label><input type="radio" name="build" value="amps"><span><b>NAM + Amps</b>
+      <label><input type="radio" name="build" value="amps" checked><span><b>NAM + Amps</b>
         <small>The above, plus the HX Stomp's 111 amps, 112 preamps and 41 legacy cabs.</small></span></label>
-      <label><input type="radio" name="build" value="full" checked><span><b>NAM + Amps + Effects</b> (everything)
+      <label class="risky"><input type="radio" name="build" value="full"><span><b>NAM + Amps + Effects</b> (everything)
+        <span class="chip warn">Most experimental</span>
+        <small class="risk"><b>Install this only if you're happy to fix things yourself.</b> It changes the most: 12
+        stock blocks become new effects (Ratchet becomes Drum Chapel, Megaphone becomes Bolt, Rocket!, and so on), so
+        presets that use them sound different, and it's the build most likely to need a <a href="#recovery">Rescue</a>.
+        It's the one most likely to go wrong; NAM only and NAM + Amps change less.</small>
         <small>The above, plus the extra effects, including <b>Drum Chapel, a basic drum machine</b> that follows tap
         tempo (grooves, seven kits, one of them sampled acoustic drums). The others: Bolt, Rocket!, Garrrry Tank,
         Quality Polis, Bam Crusher, Doom Chug, Pure Whitey, Greasy Strangler, Bethblahem, Puggy Puncher, Synth Guy (a synth
         sequencer) and Bass Guy (a bass player).</small></span></label>
     </div>
+    <label class="warning" id="fullAck" hidden><input type="checkbox" id="fullAckBox"><span><b>I understand:</b> NAM + Amps +
+      Effects is the most experimental build, can change how my presets sound or stop the unit from starting, and comes
+      with no support.</span></label>
     <div class="includes" id="allBuilds">
       <p><b>Every build also includes:</b></p>
       <ul>
@@ -448,7 +465,7 @@
       <li>Connect the HX Effects to the computer with USB and turn it on.</li>
       <li>Open <b>Line 6 Updater</b>, sign in, and click your HX Effects.</li>
       <li>Click <b>Choose File</b> (not the normal update) and pick the downloaded file,
-        <code id="fwName">HX_Effects_v3.80.0_NAM_Amps_Effects.hxf</code>.</li>
+        <code id="fwName">HX_Effects_v3.80.0_NAM_Amps.hxf</code>.</li>
       <li>Let it finish, about two minutes. <b>Don't unplug or switch off the HX Effects</b> while it updates. It
         restarts by itself. If Updater says something went wrong, run it again with the same file.</li>
     </ol>
@@ -753,13 +770,16 @@
   var NAMES = { nam: "HX_Effects_v3.80.0_NAM.hxf", amps: "HX_Effects_v3.80.0_NAM_Amps.hxf", full: "HX_Effects_v3.80.0_NAM_Amps_Effects.hxf" };
   var LABELS = { nam: "NAM only", amps: "NAM + Amps", full: "NAM + Amps + Effects" };
   var PLAYED = { full: true };     // builds of the current recipes played on a unit (2026-12-22: full 0224f4de, Bass Guy, Bolt, Rocket! as an overlay; nam 25630486 and amps 7a110d06 not yet)
-  var OUT_NAME = NAMES.full, choice = "full";
+  var OUT_NAME = NAMES.amps, choice = "amps";
   function picked() {
     var r = document.querySelector('input[name="build"]:checked');
-    return r ? r.value : "full";
+    return r ? r.value : "amps";
   }
+  function showAck() { $("fullAck").hidden = picked() !== "full"; }
+  showAck();
   Array.prototype.slice.call(document.querySelectorAll('input[name="build"]')).forEach(function (r) {
     r.addEventListener("change", function () {
+      showAck();
       if (built && picked() !== choice) {
         built = null; $("fwStatus").hidden = true; $("nav2").classList.remove("done"); $("s2").classList.remove("done"); usbWhy();
       }
@@ -825,6 +845,11 @@
     if (/_NAM(_Amps)?(_Effects)?\.hxf$/i.test(file.name)) { fwShow("bad", "That file was already made here.", "Drop Line 6's own file (HX_Effects_v3.80.0_0xd97239907.hxf). To install the file you made, go to step 3."); return; }
     if (file.size < 2e6 || file.size > 20e6) {
       fwShow("bad", "This doesn't look like the HX Effects firmware file.", "“" + file.name + "” is " + (file.size / 1e6).toFixed(1) + " MB; Line 6's file is about 3.9 MB and ends in .hxf.");
+      return;
+    }
+    if (picked() === "full" && !$("fullAckBox").checked) {
+      fwShow("bad", "Tick the box under NAM + Amps + Effects first.", "It's the most experimental build. Or pick NAM only or NAM + Amps, which change less.");
+      $("fullAck").scrollIntoView({ behavior: "smooth", block: "center" });
       return;
     }
     busy = true; built = null; choice = picked(); OUT_NAME = NAMES[choice];
