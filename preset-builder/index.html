@@ -616,7 +616,8 @@ const isAmp = m => !!(m && m.amp);
 // preset (89% on this meter) locked the unit up (2026-11-23), as three plus Garrrry Tank had (2026-11-18). So each
 // overlay costs OVERLAY_SWAP more once there are two or more. Keyed by the stock block each one takes over (mono).
 const OVERLAY_HOSTS = ["HD2_DistBitcrusherMono", "HD2_DistPocketFuzzMono", "HD2_DistTycoctaviaFuzzMono", "VIC_PitchBoctaverMono",
-  "VIC_DelayRatchetMono", "HD2_PitchTwinHarmonyMono", "HD2_DelaySweepEchoMono"];
+  "VIC_DelayRatchetMono", "HD2_PitchTwinHarmonyMono", "HD2_DelaySweepEchoMono",
+  "HD2_DelaySwellVintageDigitalMono", "L6PhazeEko", "HD2_DistMegaphoneMono"];   // Synth Guy, Bass Guy, Bolt, Rocket! (an overlay since the Bass Guy build)
 const OVERLAY_SWAP = 20;            // % of the DSP per overlay, two or more in a preset
 const isOverlay = b => { const m = byId[b.model]; return !!(m && m.fw && !b.stereo && OVERLAY_HOSTS.includes(fwName(m, false))); };
 // a preset's load: its blocks' own costs, plus the overlays' copying when there are two or more
