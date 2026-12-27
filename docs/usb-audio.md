@@ -22,7 +22,8 @@ Windows' own UAC2 driver (`usbaudio2`) binds it: "Microphone (HX Effects)" and "
 ## How it works
 
 **USB core (M0) changes, `usbaudio_patch.py`:**
-- High-speed configuration rebuilt on the Stomp's layout: vendor IF0, UAC2 AC IF1, OUT stream IF2, IN stream IF3,
+- High-speed configuration written out from the USB Audio 2.0 and USB-MIDI specifications (no bytes from the
+  Stomp's firmware), in the Stomp's interface layout: vendor IF0, UAC2 AC IF1, OUT stream IF2, IN stream IF3,
   MIDI IF4, the Effects' HID as IF5 (endpoint 0x84). It sits in free RAM after the USB core's image.
 - Own AC topology (clock 0x10; IT 0x20 USB streaming -> OT 0x21 speaker; IT 0x30 microphone -> OT 0x40 USB
   streaming). The Stomp's single path makes Windows refuse the device (event 35).

@@ -9,9 +9,10 @@ handler 0x20003088 and the I2S0 driver). See docs/dsp-to-arm-findings.md. This p
 1. A new high-speed configuration descriptor, in the free gap between the USB core's image and its zeroed data
    (0x20006680; the zeroing starts at 0x20006800), added as its own Entry 0 segment:
        IF0 vendor bulk (HX Edit) as stock
-       IAD 1-4, IF1 UAC2 audio control, IF2 streaming OUT (iso 0x03), IF3 streaming IN (iso 0x83): the Stomp's
-       bytes (8 channels each way, 48 kHz, 24 bit in 4-byte slots), but the OUT endpoint adaptive (see below)
-       IF4 MIDI (bulk 0x02/0x82): the Stomp's bytes, checked against the Effects' MIDI
+       IAD 1-4, IF1 UAC2 audio control, IF2 streaming OUT (iso 0x03), IF3 streaming IN (iso 0x83): written out
+       from the USB Audio 2.0 specification (8 channels each way, 48 kHz, 24 bit in 4-byte slots), the OUT
+       endpoint adaptive (see below). Nothing comes from the Stomp's firmware; the layout is the Stomp's.
+       IF4 MIDI (bulk 0x02/0x82): the Effects' MIDI bytes, renumbered
        IF5 HID, interrupt IN 0x84: the Effects' HID bytes, renumbered
    The literal the USB stack init loads (0x20000b60, the stock descriptor 0x20005274) points at it.
 2. HID back on endpoint 0x84 (movs r1,#0x83 at 0x20003f6a, 0x20004040, 0x200040be): on the Effects the HID
@@ -35,14 +36,12 @@ import patch_amp as pa  # noqa: E402
 from amps_group import add_segment  # noqa: E402
 
 STOCK = os.path.join(ROOT, 'firmware', 'HX_Effects_v3.80.0_0xd97239907.hxf')
-STOMP = os.path.join(ROOT, 'firmware', 'HX_Stomp_v3.80.0_0x103966115.hxf')
 SUFFIX = '_UsbAudio'
 
 DESC_VA = 0x20006680               # free: USB core image ends 0x2000667c, its zeroing starts at 0x20006800
 DESC_ROOM = 0x20006800 - DESC_VA
 CFG_LIT = 0x20000b60               # literal: high-speed configuration descriptor passed to the stack init
 CFG_STOCK = 0x20005274
-STOMP_CFG = 0x20006048             # the Stomp's high-speed configuration descriptor (304 bytes)
 HID_EP_SITES = (0x20003f6a, 0x20004040, 0x200040be)     # movs r1, #0x83
 HID_IF_SITES = (0x20003f64, 0x20003fb6, 0x20003ff0)     # cmp r3, #3
 CH_MASK = 0x3                      # channels 1, 2 = front left, right; 3..8 unpositioned. With mask 0 Windows'
@@ -101,53 +100,45 @@ def ac_block():
     return hdr + units
 
 
+def as_interface(num, term, ep, attrs):
+    """One UAC2 audio streaming interface: alternate 0 (no endpoint), alternate 1 with 8 channels of 24 bits in 4-byte
+    slots at 48 kHz, isochronous endpoint `ep` (wMaxPacketSize 224 = 7 x 8 x 4 bytes, every microframe), linked to
+    terminal `term`. attrs: 0x09 isochronous adaptive (OUT: Windows' own driver refuses an asynchronous OUT without a
+    feedback endpoint, event 37 Code 10), 0x25 isochronous asynchronous, implicit feedback (IN)."""
+    alt = lambda a, neps: bytes([9, 0x04, num, a, neps, 0x01, 0x02, 0x20, 0x00])     # audio, streaming, UAC2
+    general = bytes([16, 0x24, 0x01, term, 0x00, 0x01]) + struct.pack('<I', 1) + bytes([8]) + struct.pack('<I', CH_MASK) + b'\x00'
+    fmt = bytes([6, 0x24, 0x02, 0x01, 4, 24])                       # format type I, 4-byte subslot, 24 bits
+    endpoint = bytes([7, 0x05, ep, attrs]) + struct.pack('<H', 224) + bytes([1])
+    cs_ep = bytes([8, 0x25, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00])     # general, no pitch control, no lock delay
+    return alt(0, 0) + alt(1, 1) + general + fmt + endpoint + cs_ep
+
+
 def new_config(e0, segs):
+    """The high-speed configuration, written out from the USB Audio 2.0 and USB-MIDI specifications (nothing from the
+    Stomp's firmware), in the Stomp's interface order: the Effects' own vendor IF0, an interface association over
+    IF1..4, UAC2 audio control IF1, OUT stream IF2, IN stream IF3, then the Effects' own MIDI (IF2 -> IF4) and HID
+    (IF3 -> IF5, endpoint 0x83 -> 0x84, which the IN stream takes)."""
     eo = pa._e0_vaddr_to_foff(segs, CFG_STOCK, 9)
     eff = descriptors(e0, eo)
-    sarc, _ = pa.load_l6ia_from_any(STOMP)
-    s0 = pa.get_entry_swapped(sarc, 0)
-    ss = pa._parse_e0_segments_any(bytearray(s0))
-    sto = descriptors(s0, pa._e0_vaddr_to_foff(ss, STOMP_CFG, 9))
-    ei, si = interfaces(eff), interfaces(sto)
-    assert [b for _, b in ei[0]] == [b for _, b in si[0]], 'vendor interface differs'
-    # MIDI: the Stomp's IF4 must equal the Effects' IF2 apart from the interface number
-    em = [bytearray(b) for _, b in ei[2]]
-    em[0][2] = 4
-    assert em == [b for _, b in si[4]], 'MIDI interface differs'
+    ei = interfaces(eff)
+    vendor = b''.join(b for _, b in ei[0])
+    midi = [bytearray(b) for _, b in ei[2]]
+    midi[0][2] = 4
     hid = [bytearray(b) for _, b in ei[3]]
     hid[0][2] = 5
     for b in hid:
         if b[1] == 5:
             assert b[2] == 0x83
             b[2] = 0x84
-    assert hid[1] == si[5][1][1], 'HID class descriptor differs'
-    # Stomp layout up to the HID interface, then the Effects' HID
-    body = bytearray()
-    in_ac = False
-    for t, b in sto[1:]:
-        if t == 4 and b[2] == 5:
-            break
-        if t == 4:
-            in_ac = b[2] == 1
-        if in_ac and t == 0x24:
-            if b[2] == 0x01:           # AC header: replaced together with the units below
-                body += ac_block()
-            continue
-        if not in_ac and t == 0x24 and b[0] == 16 and b[2] == 0x01:     # AS general: bNrChannels, bmChannelConfig
-            assert b[10] == 8
-            b = bytearray(b)
-            struct.pack_into('<I', b, 11, CH_MASK)
-        body += b
-    body += b''.join(hid)
-    # Windows' own UAC2 driver refuses an asynchronous OUT endpoint without an explicit feedback endpoint (event
-    # 37, Code 10); the Stomp's needs Line 6's driver. Declare the OUT endpoint adaptive (0x09) instead.
-    k = body.find(bytes([7, 5, 0x03, 0x05]))
-    assert k >= 0 and body.count(bytes([7, 5, 0x03, 0x05])) == 1
-    body[k + 3] = 0x09
-    hdr = bytearray(sto[0][1])
+    iad = bytes([8, 0x0B, 1, 4, 0x01, 0x00, 0x20, 0x00])             # IF1..4 (the MIDI too): one audio function, UAC2
+    ac_if = bytes([9, 0x04, 1, 0, 0, 0x01, 0x01, 0x20, 0x00])        # audio control, UAC2, no interrupt endpoint
+    body = (vendor + iad + ac_if + ac_block() + as_interface(2, 0x20, 0x03, 0x09) + as_interface(3, 0x40, 0x83, 0x25)
+            + b''.join(midi) + b''.join(hid))
+    hdr = bytearray(eff[0][1])                                         # the Effects' own header: attributes, power
     struct.pack_into('<H', hdr, 2, 9 + len(body))
+    hdr[4] = 6                                                         # six interfaces
     cfg = bytes(hdr + body)
-    assert cfg[4] == 6 and len(cfg) <= DESC_ROOM, len(cfg)
+    assert len(cfg) <= DESC_ROOM, len(cfg)
     return cfg
 
 
