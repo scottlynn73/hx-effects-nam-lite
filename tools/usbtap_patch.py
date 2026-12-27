@@ -14,8 +14,11 @@ that the DMA just finished, so it goes out two buffers later:
 The DMA's current buffer is read from its index registers (IISP4A 0x840, IISP5A 0x848). Then the stub restores its
 registers and goes on with the loop. On the PC, USB channel n = slot n.
 
-Stub at short-word 0x1CF000 and data at 0xE7900 (CNT blocks copied, SAVE 8 words): a run of Block 3 that the
-firmware never writes. Needs v3.80 (the frame loop and buffer addresses are checked against it). Run it after
+Data at 0xC6F00 (CNT blocks copied, SAVE 8 words) and the stub right after it, at short-word 0x18DE20 (normal
+0xC6F10): Block 2's gap 0xC6EF5..0xC7673, under the kernel code that NAM builds put at 48-bit 0xC4EF8 (normal 0xC7674).
+The firmware never writes the gap (DSP memory reads under load, docs/dsp-heaps-findings.md), and no build here uses it at
+run time: NAM's slots, the overlay region and the other kernels are all in Block 3 or above 0xC7674. (Until 2026-12-27
+the tap sat in Block 3 at 0xE7800, which NAM's slots and the overlay region fill at run time.) Needs v3.80 (the frame loop and buffer addresses are checked against it). Run it after
 usbaudio_patch.py, which makes the USB core stream; the tap alone changes nothing audible.
 usage: python tools/usbtap_patch.py IMAGE.hxf          -> build/<image>_UsbTap.hxf
 """
@@ -29,8 +32,9 @@ sys.path[:0] = [os.path.join(ROOT, 'tools'), os.path.join(ROOT, 'tools', 'sharc'
 STOCK = os.path.join(ROOT, 'firmware', 'HX_Effects_v3.80.0_0xd97239907.hxf')     # donor for hxf.py pack
 
 SITE, SITE_TEXT, BACK = 0x175584, 'R4 = 0xc4611', 0x175587     # frame loop top: runs once a pass
-STUB = 0x1CF000                    # short-word address (normal 0xE7800); stub and data in the free (never written)
-D = 0xE7900                        # run 0xE6B79..0xE7BDE of Block 3
+GAP = (0xC6EF5, 0xC7674)           # Block 2, normal words: never written, below NAM's code (48-bit 0xC4EF8 = normal 0xC7674)
+D = 0xC6F00                        # data: CNT, SAVE (8 words)
+STUB = 2 * (D + 0x10)              # short-word address of the stub (normal 0xC6F10), right after the data
 CNT, SAVE, D_END = D, D + 1, D + 0x10            # SAVE: 8 words
 OUT_A, OUT_B, LINK = (0xC4A40, 0xC4A60, 0xC4A80), (0xC4AA0, 0xC4AC0, 0xC4AE0), (0xC47A0, 0xC4820, 0xC48A0)
 IISP4A, IISP5A = 0x840, 0x848
@@ -142,6 +146,8 @@ def build(base):
         raise SystemExit(f'usbtap_patch: {SITE:#x} does not hold "{SITE_TEXT}" (not v3.80, or already patched)')
     ps = stub_parcels()
     lo_n, hi_n = STUB // 2, (STUB + len(ps)) // 2 + 1
+    if not (GAP[0] <= D and D_END <= lo_n and hi_n <= GAP[1]):
+        raise SystemExit(f'usbtap_patch: data {D:#x}..{D_END:#x} and stub {lo_n:#x}..{hi_n:#x} must sit in {GAP[0]:#x}..{GAP[1]:#x}')
     arc, _ = pa.load_l6ia_from_any(base)
     ents = l6ia.parse(arc)
     e2 = bytes(arc[ents[2]['payload_off']:ents[2]['payload_off'] + ents[2]['payload_len']])

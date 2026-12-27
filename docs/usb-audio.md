@@ -49,7 +49,13 @@ So the DSP must set bit 0 of slot 0 in every frame and must fill every buffer it
 An unfilled third link buffer sent zeros, failed the marker check and reset the stream about 1,000 times a second;
 that was the last bug. The tap hooks the frame loop's first instruction (0x175584, once per 16-sample block, 3,000
 times a second; the loop's last jump at 0x175640 runs only about 24 times a second). Each block it copies the last
-finished output and input buffers into the link buffer the DMA just finished:
+finished output and input buffers into the link buffer the DMA just finished.
+
+The stub (75 instructions) and its 16 data words sit in Block 2's gap 0xC6EF5..0xC7673, which the firmware never
+writes and which sits below the kernel code NAM builds put at normal 0xC7674. Block 3 is no place for it: NAM's
+slots and the overlay region fill it at run time, out of sight of a check on the boot loader's records.
+
+What goes where:
 
 | USB channel | Source |
 |---|---|
