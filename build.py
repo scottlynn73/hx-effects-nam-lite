@@ -2,7 +2,7 @@
 """One command for each HX Effects build. Each builds the image, then checks it with the repo's verifier;
 only an image that ends "ALL OK" should be flashed.
 
-usage: python3 build.py nam|amps|full [--quick] [--flat-tuner] [--cabs all|none] [--dsp-opt PATCH.json]
+usage: python3 build.py nam|amps|full [--quick] [--flat-tuner] [--cabs all|none] [--dsp-opt PATCH.json] [--with usbaudio]
                          [-- extra options for the builder]
 
   nam    NAM A2 Lite + Click                                   -> build/HX_Effects_v3.80.0_NAM.hxf
@@ -41,6 +41,10 @@ Every flavour also has (since 2026-12-05; each checked byte by byte and run in a
 - An input gate (Noise Gate, stereo) straight after the input, before every block, outside the 9 block places, with
   Gate On/Off, Threshold and Decay as a row on Ins/Outs after the EQ, saved with the DSP globals, starting off
   (tools/inputgate_patch.py, since 2026-12-07).
+--with usbaudio adds USB audio as the last two steps, after every other patch: tools/usbaudio_patch.py (the USB
+core offers an 8-in/8-out UAC2 device; no driver needed on Windows) and tools/usbtap_patch.py (the DSP sends its
+outputs and inputs over the link to the USB core, from Block 2's free gap 0xC6F00); each checked, suffix _UsbAudio.
+See docs/usb-audio.md. (`-- --with ...,usbaudio` for build_all.py works too; build.py moves it to the end.)
 Before the build, build_effects.py and build_click.py make the single NAM and Click images the verifiers
 compare against; --quick skips them when they already exist. Options after -- go to the builder, e.g.
 `python3 build.py full -- --with commander` (fewer effects) or `python3 build.py nam -- --nam-host ir`.
@@ -87,6 +91,18 @@ def main():
     if cabs not in ('all', 'none'):
         sys.exit('build.py: --cabs takes all or none')
     builder, verifier, amps, final = MODES[mode]
+    usb = '--with' in argv and argv[argv.index('--with') + 1] == 'usbaudio'
+    if '--with' in extra:                            # usbaudio given to the builder: done here, last, instead
+        k = extra.index('--with') + 1
+        ws = extra[k].split(',')
+        if 'usbaudio' in ws:
+            usb = True
+            ws.remove('usbaudio')
+            extra = extra[:k - 1] + extra[k + 1:] if not ws else extra[:k] + [','.join(ws)] + extra[k + 1:]
+    if '--with' in argv and not usb:
+        sys.exit('build.py: --with takes usbaudio (effects go to the builder: build.py full -- --with LIST)')
+    if usb:
+        final += '_UsbAudio'
     if '--hostprobe' in extra:                       # the diagnostic image keeps its own name
         final += '_HostProbe'
     if '--dsprig' in extra:
@@ -160,6 +176,15 @@ def main():
         if 'ALL OK' not in lines[-1]:
             sys.exit(f'\nbuild.py: the {what} patch FAILED its check: do not flash it.')
         out = os.path.join(HERE, lines[-3].strip())
+    # USB audio (--with usbaudio): last, so nothing after it moves what it checked
+    if usb:
+        for tool, what in (('tools/usbaudio_patch.py', 'USB audio (USB core)'), ('tools/usbtap_patch.py', 'USB audio (DSP tap)')):
+            log = step([tool, os.path.relpath(out, HERE)], quiet=True)
+            lines = log.splitlines()
+            print('\n'.join(lines[:-3]))
+            if 'ALL OK' not in lines[-1]:
+                sys.exit(f'\nbuild.py: the {what} patch FAILED its check: do not flash it.')
+            out = os.path.join(HERE, lines[-3].strip())
     named = os.path.join(HERE, 'build', f'HX_Effects_v3.80.0_{final}.hxf')
     shutil.copyfile(out, named)
     out, rel = named, os.path.relpath(named, HERE)

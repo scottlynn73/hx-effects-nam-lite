@@ -22,6 +22,7 @@ the tap sat in Block 3 at 0xE7800, which NAM's slots and the overlay region fill
 usbaudio_patch.py, which makes the USB core stream; the tap alone changes nothing audible.
 usage: python tools/usbtap_patch.py IMAGE.hxf          -> build/<image>_UsbTap.hxf
 """
+import hashlib
 import os
 import struct
 import subprocess
@@ -187,8 +188,9 @@ def build(base):
     print(f'usbtap: stub {len(ps) // 3} instructions at short {STUB:#x} (normal {lo_n:#x}), data {D:#x}..{D_END:#x}')
     print(('  ok   ' if ok_site and ok_stub else '  FAIL ') + 'read back: hook site and stub as built')
     print(('  ok   ' if 'ALL OK' in r.stdout else '  FAIL ') + 'every archive checksum holds (l6ia_verify)')
-    print(out)
-    return out, ok_site and ok_stub and 'ALL OK' in r.stdout
+    ok = ok_site and ok_stub and 'ALL OK' in r.stdout
+    print(f'{os.path.relpath(out, ROOT)}\nMD5 {hashlib.md5(open(out, "rb").read()).hexdigest()}\n' + ('verified ALL OK' if ok else 'PROBLEMS'))
+    return out, ok
 
 
 def main():

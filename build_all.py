@@ -3,6 +3,9 @@
 
 usage: python3 build_all.py [HX_Effects_v3.80.0_0xd97239907.hxf] [-o out.hxf] [--with LIST|none] [--nam-host regal|ir] [--no-check]
 
+--with LIST may include usbaudio: USB audio added last (tools/usbaudio_patch.py, tools/usbtap_patch.py, both checked),
+suffix _UsbAudio; `--with usbaudio` alone is NAM, Click and Geiger with USB audio. See docs/usb-audio.md.
+
 NAM sits on the mono Regal Bass DI (Distortion > Mono, --nam-host regal, the default since 2026-11-11), not the
 1024 IR, so a real IR block can share its preset; Model is a list of User IR slots 1..21. --nam-host ir puts
 it back on the 1024 IR (IR > Single, Model 1..128 with the IR names; no other IR block beside it), suffix _NamIR.
@@ -61,6 +64,7 @@ import re
 import struct
 import subprocess
 import sys
+import shutil
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 TOOLS = os.path.join(HERE, 'tools')
@@ -570,6 +574,9 @@ def main():
         sys.exit(__doc__)
     probe = '--probe' in argv
     with_arg = argv[argv.index('--with') + 1] if '--with' in argv else None
+    usb = with_arg is not None and 'usbaudio' in with_arg.split(',')     # USB audio: two patches at the very end
+    if usb:
+        with_arg = ','.join(k for k in with_arg.split(',') if k != 'usbaudio') or 'none'
     extras = [] if with_arg == 'none' or (probe and with_arg is None) else \
         with_arg.split(',') if with_arg else list(DEFAULT_EXTRAS)
     if '--hostprobe' in argv:                            # the host probe in Drum Chapel's place
@@ -612,7 +619,7 @@ def main():
     nam_host = NAM_HOSTS[host_arg]
     nam_takeover = nam_host or be.TAKEOVER
     suffix = '_Probe' if probe else ''.join('_' + k.capitalize() for k in extras) + ('_Meter' if meter else '') + ('_DspRig' if rig else '') + \
-        ('' if nam_host else '_NamIR')
+        ('' if nam_host else '_NamIR') + ('_UsbAudio' if usb else '')
     out = os.path.abspath(argv[argv.index('-o') + 1]) if '-o' in argv else \
         os.path.join(HERE, 'build', f'HX_Effects_v3.80.0_All{suffix}.hxf')
     build = os.path.join(HERE, 'build')
@@ -897,6 +904,19 @@ def main():
     if 'ALL OK' not in run(sys.executable, os.path.join(TOOLS, 'l6ia_verify.py'), image):
         sys.exit('build_all.py: the image failed its checksum check')
     run(sys.executable, os.path.join(TOOLS, 'hxf.py'), 'pack', image, out, '--donor', stock)
+    if usb:                                              # USB audio last: the USB core, then the DSP tap, each checked
+        cur = out
+        for tool in ('usbaudio_patch.py', 'usbtap_patch.py'):
+            r = subprocess.run([sys.executable, os.path.join(TOOLS, tool), cur], capture_output=True, text=True)
+            lines = r.stdout.strip().splitlines()
+            if 'exceeds 512 KiB' in r.stderr:
+                sys.exit(f'build_all.py: USB audio does not fit this set: the DSP tap needs about 500 bytes of Entry 2, '
+                         f'and this image leaves less (the full set and build.py nam/amps/full have room)')
+            if r.returncode or not lines or 'ALL OK' not in lines[-1]:
+                sys.exit(f'build_all.py: {tool} failed:\n' + r.stdout[-2000:] + r.stderr[-2000:])
+            print(f'[+] {tool}: ' + lines[-1])
+            cur = os.path.join(HERE, lines[-3].strip())
+        shutil.move(cur, out)
     import json
     manifest = dict(input=os.path.basename(stock), input_md5=STOCK_MD5,
                     output=os.path.relpath(out, HERE), output_md5=hashlib.md5(open(out, 'rb').read()).hexdigest(),
@@ -919,7 +939,7 @@ def main():
                                    **({'synthguy': dict(tables=sg_at, words=len(sg_tab))} if 'synthguy' in overlays else {}),
                                    **({'bassguy': dict(tables=bg_at, words=len(bg_tab))} if 'bassguy' in overlays else {}),
                                    place=list(ovk[overlays[0]].places['b3']), names=overlays)
-    manifest.update(blob0_words=blob0_words, checked=check)
+    manifest.update(blob0_words=blob0_words, checked=check, **({'usbaudio': True} if usb else {}))
     json.dump(manifest, open(manifest_path, 'w'), indent=1)
     print(f'[+] manifest {os.path.relpath(manifest_path, HERE)}')
     print(f'\nDone: {out}\nFlash: python3 tools/flash.py flash {os.path.relpath(out, HERE)}')

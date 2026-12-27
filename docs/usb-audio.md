@@ -5,6 +5,16 @@ firmware never offers USB audio. Two patches turn it on with Windows' own UAC2 d
 
 ## Build and flash
 
+As part of a build: `--with usbaudio` applies both patches last, after every other patch, and checks them:
+
+```
+python build.py full --with usbaudio     # or nam / amps -> build/HX_Effects_v3.80.0_NAM_Amps_Effects_UsbAudio.hxf
+python build_all.py --with commander,corrupt,ottobit,doomchug,usbaudio
+```
+
+All three build.py flavours fit (tested 2026-12-27). The tap needs about 500 bytes of the DSP's 512 KiB Entry 2;
+build_all.py with no effects (NAM, Click, Geiger) leaves only 260 and says so. On any other image, by hand:
+
 ```
 python tools/usbaudio_patch.py firmware/HX_Effects_v3.80.0_0xd97239907.hxf   # -> build/<image>_UsbAudio.hxf
 python tools/usbtap_patch.py build/HX_Effects_v3.80.0_0xd97239907_UsbAudio.hxf # -> ..._UsbAudio_UsbTap.hxf
