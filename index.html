@@ -151,6 +151,8 @@
     background: var(--bg); border: 1px solid var(--line); font: 12px/1.45 var(--font-mono); white-space: pre-wrap; overflow-wrap: anywhere;
   }
   .row-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .pcheck ul { margin: 0; padding-left: 20px; }
+  .pcheck select { font: inherit; padding: 7px 9px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel); color: inherit; max-width: 100%; }
 
   .list-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
   .list-head h3 { margin: 0; }
@@ -430,6 +432,7 @@
         <button class="btn primary" id="usbNext" type="button" hidden>Continue</button>
         <span class="note" id="usbWhy"></span>
       </div>
+      <div class="status pcheck" id="usbCheck" hidden></div>
       <div class="status" id="usbStatus" hidden>
         <span class="title" id="usbTitle"></span>
         <div class="bar" id="usbBarWrap"><i id="usbBar"></i></div>
@@ -449,6 +452,19 @@
       <li>Let it finish, about two minutes. <b>Don't unplug or switch off the HX Effects</b> while it updates. It
         restarts by itself. If Updater says something went wrong, run it again with the same file.</li>
     </ol>
+    <p class="note">Before you open Updater (in Chrome or Edge, with HX Edit closed), let this page check your presets:
+      a preset with blocks the new firmware doesn't have (amps, preamps or cabs, if you go to NAM only or back to Line 6's
+      firmware) can stop the HX Effects from starting, and one made on Line 6's firmware with a block this firmware plays
+      as its own effect (Ratchet becomes Drum Chapel, and so on) starts with the old block's settings. You choose which
+      to clear. Option A checks them by itself.</p>
+    <div class="row-actions">
+      <button class="btn" id="updCheckGo" type="button">Check my presets</button>
+    </div>
+    <div class="status pcheck" id="updCheck" hidden></div>
+    <p class="note">Presets cleared by a check are saved to a backup file first. To put them back (on a firmware that
+      has their blocks): <button class="btn" id="restoreGo" type="button">Put presets back from a backup</button>
+      <input id="restorePick" type="file" accept=".json" hidden></p>
+    <div class="status pcheck" id="restoreBox" hidden></div>
     <h3>Check it worked</h3>
     <p>Add a block on the HX Effects and open <span class="path">Distortion › Mono</span>: you'll see <b>NAM A2
       Lite</b>. With the amps, there's also a new <span class="path">Distortion › Amps</span> group.</p>
@@ -682,6 +698,7 @@
       <button class="btn primary" id="resNext" type="button" hidden>Continue</button>
       <span class="note" id="resWhy">Drop Line 6's file above first.</span>
     </div>
+    <div class="status pcheck" id="resCheck" hidden></div>
     <div class="status" id="resStatus" hidden>
       <span class="title" id="resTitle"></span>
       <div class="bar" id="resBarWrap"><i id="resBar"></i></div>
@@ -713,6 +730,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pako/2.1.0/pako.min.js"></script>
 <script src="nam2ir-core.js"></script>
 <script src="flasher.js?v=20261221"></script>
+<script src="preset-check.js?v=20261227"></script>
 <script>
   // the preset builder: beside this page on the website (preset-builder/), in tools/ when run from the repo
   if (location.pathname.includes("/web/"))
@@ -859,6 +877,208 @@
   $("fwSave").addEventListener("click", function () { if (built) { saveBlob(built, OUT_NAME); markDone(3); } });
 
 
+  // ---- The unit's presets (preset-check.js): does the new firmware have all their blocks? ----
+  // A preset with blocks the firmware lacks (amps, preamps or cabs, going to NAM only or to Line 6's firmware) can stop
+  // the HX Effects from starting (it starts on the last preset it played) or freeze it when loaded. Before an install,
+  // read every preset, list those, and offer to back them up to a file and clear them (the person confirms; the
+  // backup can be put back later, below). o: {target, box, then: "install" | "rescue" | null, quiet: only a unit the
+  // page may already use (no device prompt), log}. Resolves true to go on.
+  var MAIN_IDS = FLASHER.MAIN, BLANK_NAME = "New Preset";
+  function pause(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+  function quote(p) { return PRESETCHECK.slot(p.index) + " “" + (p.name || BLANK_NAME) + "”"; }
+  function listOf(items) {
+    var ul = el("ul"), seen = {};
+    items.forEach(function (n) { if (seen[n]) return; seen[n] = 1; ul.appendChild(el("li", null, n)); });
+    return ul;
+  }
+  function uniq(a) { return a.filter(function (x, i) { return a.indexOf(x) === i; }); }
+  function same(a, b) { if (!a || !b || a.length !== b.length) return false; for (var i = 0; i < a.length; i++) if (a[i] !== b[i]) return false; return true; }
+  function hex(u8) { var s = ""; for (var i = 0; i < u8.length; i++) s += (u8[i] < 16 ? "0" : "") + u8[i].toString(16); return s; }
+  function unhex(h) { var u = new Uint8Array(h.length / 2); for (var i = 0; i < u.length; i++) u[i] = parseInt(h.substr(2 * i, 2), 16); return u; }
+  function boxShow(box, kind, title, parts) {
+    box.hidden = false;
+    box.className = "status pcheck" + (kind ? " " + kind : "");
+    box.textContent = "";
+    box.appendChild(el("span", "title", title));
+    (parts || []).forEach(function (x) { if (x) box.appendChild(typeof x === "string" ? el("p", null, x) : x); });
+  }
+  async function runningUnit() {
+    if (!hasUsb || !navigator.usb.getDevices) return null;
+    var devs = await navigator.usb.getDevices();
+    return devs.filter(function (d) {
+      return d.deviceClass !== 0 && MAIN_IDS.some(function (f) { return d.vendorId === f.vendorId && d.productId === f.productId; });
+    })[0] || null;
+  }
+  // every preset read and checked: {cur, count, flagged: [{index, name, blob, missing, changed}]}; missing: blocks the
+  // target lacks; changed: blocks it plays as this repo's own effects ("Drum Chapel (Ratchet on Line 6's firmware)")
+  async function scanPresets(api, target, progress) {
+    var cur = await api.current(), list = await api.presetList(), flagged = [];
+    for (var i = 0; i < list.length; i++) {
+      progress(i + 1, list.length);
+      var p = list[i], blob = await api.presetRead(p.index), res;
+      if (!blob) continue;
+      try { res = PRESETCHECK.check(blob, target); } catch (e) { continue; }       // not a preset this page can read
+      if (res.missing.length || res.changed.length)
+        flagged.push({ index: p.index, name: p.name, blob: blob, missing: uniq(res.missing),
+                       changed: uniq(res.changed.map(function (c) { return c.name + " (" + c.stock + " on Line 6's firmware)"; })) });
+    }
+    return { cur: cur, count: list.length, flagged: flagged };
+  }
+  // a backup file of presets: {format, version, made, presets: [{index, slot, name, blob (hex)}]}
+  function saveBackup(bad, target) {
+    var d = new Date(), stamp = d.toISOString().slice(0, 10);
+    var out = { format: "hx-effects-preset-backup", version: 1, made: d.toISOString(), why: "cleared before installing " + PRESETCHECK.LABEL[target],
+                presets: bad.map(function (p) { return { index: p.index, slot: PRESETCHECK.slot(p.index), name: p.name, missing: p.missing, changed: p.changed || [], blob: hex(p.blob) }; }) };
+    saveBlob(new Blob([JSON.stringify(out, null, 1)], { type: "application/json" }), "hx-effects-presets-backup-" + stamp + ".json");
+  }
+  // write blobs into slots and read each back; a slot that doesn't read back the same is written again once
+  async function writePresets(api, items, progress) {
+    var failed = [];
+    for (var i = 0; i < items.length; i++) {
+      var it = items[i], ok = false;
+      progress(i + 1, items.length, it);
+      for (var t = 0; t < 2 && !ok; t++) {
+        await api.presetWrite(it.index, it.blob, it.name, pause);
+        ok = same(await api.presetRead(it.index), it.blob);
+      }
+      if (!ok) failed.push(it);
+    }
+    return failed;
+  }
+  async function startupCheck(o) {
+    var box = o.box, log = o.log || function () {}, label = PRESETCHECK.LABEL[o.target];
+    box.hidden = true;
+    if (!hasUsb || !/^https?:$/.test(location.protocol)) return true;
+    if (o.quiet && !(await runningUnit())) { log("preset check: no running unit the page may use, skipped\n"); return true; }
+    boxShow(box, "", "Checking your presets for blocks " + label + " doesn't have…", [o.quiet ? null : "Pick the HX Effects in the browser's list."]);
+    var r;
+    try {
+      await PRESETCHECK.prepare();
+      r = await FLASHER.irSession({ usb: navigator.usb }, function (api) {
+        return scanPresets(api, o.target, function (k, n) { boxShow(box, "", "Checking your presets: " + k + " of " + n + "…", []); });
+      });
+    } catch (e) {
+      log("preset check: " + (e.code || "?") + ": " + e.message + "\n");
+      if (e.code === "cancel" && o.then) { boxShow(box, "bad", "No device was picked.", ["Click the button again to try again."]); return false; }
+      boxShow(box, "", "Your presets couldn't be checked.", [
+        e.code === "cancel" ? "No device was picked." : e.code === "busy" ? "Another program is using the HX Effects: quit HX Edit and Line 6 Updater." : e.message,
+        "Before you go on, make sure the preset it's on only uses blocks " + label + " has."]);
+      return !o.then || e.code !== "busy";
+    }
+    var bad = r.flagged.filter(function (p) { return p.missing.length; }), odd = r.flagged.filter(function (p) { return !p.missing.length; });
+    log("preset check: " + r.count + " presets read, starts on " + quote(r.cur) + "; blocks " + label + " lacks: " +
+        (bad.map(function (p) { return PRESETCHECK.slot(p.index); }).join(" ") || "none") + "; replaced blocks: " +
+        (odd.map(function (p) { return PRESETCHECK.slot(p.index); }).join(" ") || "none") + "\n");
+    if (!r.flagged.length) {
+      if (o.then) { box.hidden = true; return true; }
+      boxShow(box, "ok", "Fine: all " + r.count + " presets only use blocks " + label + " has.", []);
+      return true;
+    }
+    // flagged presets, each with a tick box: those with blocks the firmware lacks ticked, those with replaced blocks
+    // not (they're fine on a reinstall of the same firmware); back up and clear the ticked ones, go on, or stop
+    return await new Promise(function (done) {
+      var verb = o.then === "rescue" ? "rescue" : "install", ticks = [];
+      var clear = el("button", "btn primary"), anyway = el("button", "btn", bad.length ? (o.then === "rescue" ? "Rescue anyway" : "Install anyway") : "Keep them, " + verb),
+          stop = el("button", "btn", "Cancel"), note = el("p", "note"), row = el("div", "row-actions");
+      function tickList(list, on) {
+        var ul = el("ul");
+        list.forEach(function (p) {
+          var li = el("li"), lab = el("label"), cb = el("input");
+          cb.type = "checkbox"; cb.checked = on; cb.addEventListener("change", sync);
+          ticks.push({ cb: cb, p: p });
+          lab.appendChild(cb);
+          lab.appendChild(document.createTextNode(" " + quote(p) + ": " + (p.missing.length ? p.missing : p.changed).join(", ") +
+            (p.index === r.cur.index ? " (the HX Effects starts on this one)" : "")));
+          li.appendChild(lab); ul.appendChild(li);
+        });
+        return ul;
+      }
+      function chosen() { return ticks.filter(function (t) { return t.cb.checked; }).map(function (t) { return t.p; }); }
+      function sync() {
+        var n = chosen().length;
+        clear.textContent = n ? "Back up and clear " + n + " preset" + (n > 1 ? "s" : "") + (o.then ? ", then " + verb : "") : "Tick the presets to clear";
+        clear.disabled = !n;
+      }
+      row.appendChild(clear);
+      if (o.then) { row.appendChild(anyway); row.appendChild(stop); }
+      var startsBad = bad.some(function (p) { return p.index === r.cur.index; }), parts = [];
+      if (bad.length) parts.push(
+        el("p", null, bad.length + " use" + (bad.length > 1 ? "" : "s") + " blocks " + label + " doesn't have:"), tickList(bad, true),
+        (startsBad ? "The HX Effects starts on the last preset it played, so it may not start after the " + verb + ". " : "") +
+          "Loading a preset with blocks the firmware lacks can stop it from starting or freeze it.");
+      if (odd.length) parts.push(
+        el("p", null, odd.length + " use" + (odd.length > 1 ? "" : "s") + " blocks " + label + " plays as its own effects:"), tickList(odd, false),
+        "Made on Line 6's firmware, they start as these effects with the old block's settings. Tick the ones to clear; " +
+          "if you made them on this firmware (you're putting it on again), keep them.");
+      parts.push("Ticked presets are saved to a backup file on your computer first, then their slots are emptied. " +
+        "You can put the backup back later, from this page.", row, note);
+      boxShow(box, bad.length ? "bad" : "", r.flagged.length + " preset" + (r.flagged.length > 1 ? "s" : "") + " to look at before the " + verb + ":", parts);
+      sync();
+      if (!o.then) done(true);       // a check on its own (Updater's): its button is free again; clearing still works
+      clear.addEventListener("click", async function () {
+        var pick = chosen(); if (!pick.length) return;
+        if (!confirm("Clear " + pick.length + " preset" + (pick.length > 1 ? "s" : "") + " on the HX Effects?\n\n" +
+          pick.map(quote).join("\n") + "\n\nThey're saved to a backup file first. Their slots are left empty (" + BLANK_NAME + ").")) return;
+        clear.disabled = anyway.disabled = stop.disabled = true;
+        saveBackup(pick, o.target);
+        note.textContent = "Backup saved (hx-effects-presets-backup-….json in your downloads). Clearing…";
+        var onCur = pick.some(function (p) { return p.index === r.cur.index; });
+        try {
+          var items = pick.map(function (p) {
+            return { index: p.index, name: BLANK_NAME, blob: PRESET.build(p.blob, { name: BLANK_NAME, split: 1, merge: 10, blocks: [] }, {}, {}) };
+          });
+          var failed = await FLASHER.irSession({ usb: navigator.usb }, async function (api) {
+            var f = await writePresets(api, items, function (k, n, it) { note.textContent = "Clearing " + PRESETCHECK.slot(it.index) + " (" + k + " of " + n + ")…"; });
+            if (onCur) { await api.presetLoad(r.cur.index); await pause(800); }    // the one it's on: play the empty one now
+            return f;
+          });
+          if (failed.length) {
+            note.textContent = "These didn't clear: " + failed.map(function (p) { return PRESETCHECK.slot(p.index); }).join(", ") +
+              ". Clear them on the unit or in HX Edit (the backup has them), then try again.";
+            anyway.disabled = stop.disabled = false; sync();
+            return;
+          }
+          log("preset check: backed up and cleared " + items.map(function (p) { return PRESETCHECK.slot(p.index); }).join(" ") + "\n");
+          var left = bad.filter(function (p) { return pick.indexOf(p) < 0; });
+          boxShow(box, left.length ? "" : "ok", "Cleared " + pick.length + " preset" + (pick.length > 1 ? "s" : "") + "; the backup is in your downloads.", [
+            left.length ? "Not cleared, with blocks " + label + " doesn't have: " + left.map(quote).join(", ") + ". Don't load them on the new firmware." : null,
+            o.then ? null : "You can install now. To put them back later, use Put presets back from a backup (below)."]);
+          if (o.then) await pause(1600);        // the USB connection needs a moment before the next one
+          done(true);
+        } catch (e) {
+          note.textContent = "That didn't work (" + e.message + "). Nothing more was changed after that; the backup is in your downloads.";
+          anyway.disabled = stop.disabled = false; sync();
+        }
+      });
+      anyway.addEventListener("click", function () {
+        boxShow(box, "", "Going on without clearing them.", [bad.length ?
+          "Don't load the presets with missing blocks on the new firmware. If the HX Effects doesn't start afterwards: switch it off, then hold FS4 and FS5 while you switch it on. It starts on preset 1A, and your presets are kept." : null]);
+        done(true);
+      });
+      stop.addEventListener("click", function () { box.hidden = true; done(false); });
+    });
+  }
+  // put presets back from a backup file, into the slots they came from (the person confirms)
+  async function restoreBackup(file) {
+    var box = $("restoreBox"), j;
+    try { j = JSON.parse(await file.text()); } catch (e) { j = null; }
+    if (!j || j.format !== "hx-effects-preset-backup" || !Array.isArray(j.presets) || !j.presets.length) {
+      boxShow(box, "bad", "That isn't a preset backup from this page.", []); return;
+    }
+    var items = j.presets.map(function (p) { return { index: p.index, name: p.name, blob: unhex(p.blob), missing: p.missing || [] }; });
+    if (!confirm("Write " + items.length + " preset" + (items.length > 1 ? "s" : "") + " back to the HX Effects?\n\n" +
+      items.map(quote).join("\n") + "\n\nEach replaces what's in its slot now." + (function (m) {
+        return m.length ? " Only do this on a firmware that has their blocks (" + m.join(", ") + ")." : ""; })(uniq([].concat.apply([], items.map(function (p) { return p.missing; })))))) return;
+    boxShow(box, "", "Putting the presets back…", ["Pick the HX Effects in the browser's list if it asks."]);
+    try {
+      var failed = await FLASHER.irSession({ usb: navigator.usb }, function (api) {
+        return writePresets(api, items, function (k, n, it) { boxShow(box, "", "Writing " + PRESETCHECK.slot(it.index) + " (" + k + " of " + n + ")…", []); });
+      });
+      if (failed.length) boxShow(box, "bad", "These didn't go back: " + failed.map(function (p) { return PRESETCHECK.slot(p.index); }).join(", "), ["Try again, with HX Edit closed."]);
+      else boxShow(box, "ok", "Put back " + items.length + " preset" + (items.length > 1 ? "s" : "") + ".", []);
+    } catch (e) { boxShow(box, "bad", "That didn't work.", [e.message]); }
+  }
+
   // ---- Step 3, option A: flasher.js (WebUSB) ----
   var hasUsb = !!(navigator.usb && navigator.usb.requestDevice), usbBusy = false, nextResolve = null;
   var STAGE = { pick: "Pick the HX Effects in the browser's list.", reboot: "Asking the HX Effects to restart in update mode…",
@@ -891,8 +1111,11 @@
     if (usbBusy || !built) return;
     usbBusy = true; usbWhy();
     $("usbLog").textContent = ""; $("usbBar").style.width = "0%";
-    usbShow("", "Installing…", STAGE.pick);
+    $("usbStatus").hidden = true;
     try {
+      if (!(await startupCheck({ target: choice, box: $("usbCheck"), then: "install", log: usbLog }))) return;
+      if (!$("usbCheck").hidden) await pause(1600);
+      usbShow("", "Installing…", STAGE.pick);
       await FLASHER.flash({
         hxf: new Uint8Array(await built.arrayBuffer()), usb: navigator.usb, inflate: pako.inflate, log: usbLog,
         stage: function (s) { $("usbBar").style.width = "0%"; usbShow("", "Installing… don't unplug or switch off the HX Effects", STAGE[s] || ""); },
@@ -916,6 +1139,15 @@
   $("usbGo").addEventListener("click", install);
   $("usbNext").addEventListener("click", function () { $("usbNext").hidden = true; if (nextResolve) { var r = nextResolve; nextResolve = null; r(); } });
   usbWhy();
+  $("restoreGo").addEventListener("click", function () { $("restorePick").click(); });
+  $("restorePick").addEventListener("change", function (e) { var f = e.target.files[0]; e.target.value = ""; if (f) restoreBackup(f); });
+  $("updCheckGo").addEventListener("click", async function () {
+    var b = $("updCheckGo");
+    if (b.disabled) return;
+    b.disabled = true;
+    try { await startupCheck({ target: built ? choice : picked(), box: $("updCheck"), then: null }); }
+    finally { b.disabled = false; }
+  });
 
 
   // ---- Rescue: flash Line 6's own file with flasher.js ----
@@ -957,8 +1189,12 @@
     resBusy = true; resWhy();
     $("resLog").textContent = ""; $("resBar").style.width = "0%";
     var title = "Rescuing… don't unplug or switch off the HX Effects";
-    resShow("", title, STAGE.pick);
+    $("resStatus").hidden = true;
     try {
+      var resLogF = function (s) { var p = $("resLog"); p.textContent += s; p.scrollTop = p.scrollHeight; };
+      if (!(await startupCheck({ target: "stock", box: $("resCheck"), then: "rescue", quiet: true, log: resLogF }))) return;
+      if (!$("resCheck").hidden) await pause(1600);
+      resShow("", title, STAGE.pick);
       await FLASHER.flash({
         hxf: rescueFile, usb: navigator.usb, inflate: pako.inflate,
         log: function (s) { var p = $("resLog"); p.textContent += s; p.scrollTop = p.scrollHeight; },
