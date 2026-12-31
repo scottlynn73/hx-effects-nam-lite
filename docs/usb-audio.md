@@ -62,7 +62,7 @@ that was the last bug. The tap hooks the frame loop's first instruction (0x17558
 times a second; the loop's last jump at 0x175640 runs only about 24 times a second). Each block it copies the last
 finished output and input buffers into the link buffer the DMA just finished.
 
-The stub (75 instructions) and its 16 data words sit in Block 2's gap 0xC6EF5..0xC7673, which the firmware never
+The stub (capture and playback, 179 instructions) and its 32 data words sit in Block 2's gap 0xC6EF5..0xC7673, which the firmware never
 writes and which sits below the kernel code NAM builds put at normal 0xC7674. Block 3 is no place for it: NAM's
 slots and the overlay region fill it at run time, out of sight of a check on the boot loader's records.
 
@@ -82,7 +82,28 @@ Windows reports about 22 ms for the shared-mode input; the USB core's own buffer
 **Tools used to find the stream resets:** `tools/i2sirq_count.py` (I2S interrupts and FIFO level at entry: no
 words lost) and `tools/uareset_count.py` (which site calls the error callback and the event post 0x200007ec).
 
-**Not done:** playback from the PC into the DSP. The SP2A buffers are filled from USB, but nothing mixes them into
-the outputs yet.
-Windows still lists "Speakers (HX Effects)" and may make it the default playback device when the pedal is first
-plugged in; anything sent there is silent. Set your normal output device back as the default.
+## Playback from the PC
+
+What the PC plays arrives in the SP2A link buffers (the ARM fills them from USB), 8 channels like the recording.
+
+- **PC channels 1-2 into the main out** (this tap, `USBTAP_PLAY=1`, the default): the frame loop's call of the audio
+  graph jumps to the stub, which calls the graph and then adds PC channels 1-2 to main out A, after every block, at
+  a fixed gain word (`USBTAP_MIX_DB`, 0 dB; 0.0 turns it off). The PC's volume is the control. Each stream start
+  puts channel 1 at some word 0..7 of the link frames (seen 3, 0, 2): channel 1's samples carry a marker in bit 0
+  (24-bit audio leaves the low byte 0), and the stub starts at the word that has it. With nothing playing there is
+  no marker and it adds silence.
+- **PC channels 3-4: Line 6's own reamp input**, not this stub. The stock graph takes them as a stereo input ahead of
+  the first block, like the HX Stomp's USB 3/4. Measured with tones at -60..-40 dBFS, linear:
+  - empty preset: ch3 -> left at -6 dB; ch4 -> right at 0 dB and left at -6 dB (the same signal on both: left and
+    right at 0 dB);
+  - one mono block on: ch3 or ch4 -> both sides at -9.6 dB; the same preset with the blocks bypassed acts like the
+    empty one, so the signal runs through the blocks;
+  - the preset's input setting changes nothing.
+  So a DI played on 3-4 and recorded on 1-2 is a reamp. Stereo players leave 3-4 silent.
+- **Stream start and stop** (`usbaudio_patch.py`): the stock audio class handler stopped the whole stream when the
+  recording interface went to alternate 0, playback included, and Windows idles the microphone on its own, which cut
+  playback off. The handler now keeps each interface's alternate and restarts the stream if either is open.
+
+Windows lists "Speakers (HX Effects)" and may make it the default playback device when the pedal is first plugged
+in; with the playback tap, anything sent there plays through the pedal's outputs. Set your normal output device back
+as the default if that is not what you want.
