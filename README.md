@@ -336,6 +336,11 @@ and block on/off stay in sync between the browser and the unit, is the work of
 **[GreyFettle](https://github.com/greyfettle)** ([pull request
 6](https://github.com/scottlynn73/hx-effects-nam-lite/pull/6)). Thank you for building it and sharing it.
 
+Custom footswitch labels and LED colours in the preset builder are the work of
+**[lyzband](https://github.com/lyzband)** ([pull request
+9](https://github.com/scottlynn73/hx-effects-nam-lite/pull/9)). Thank you for working out HX Edit's Customize fields
+and adding them.
+
 The NAM audition page uses the [TONE3000](https://www.tone3000.com) API: the tones, captures and pictures are
 TONE3000's and their creators', loaded in your browser at the time and never stored in this repo or on its website.
 Thank you to TONE3000 for the API and to the creators for sharing their captures.
