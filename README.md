@@ -26,6 +26,34 @@ through the Bolt, Rocket!, Quality Polis, Garrrry Tank or Bam Crusher effects. P
 
 **No firmware is hosted here.** You build it yourself, on your own computer, from Line 6's stock 3.80.0 file.
 
+## What you get
+
+**On the unit** (the firmware you build):
+
+| Feature | What it does | Builds |
+|---|---|---|
+| **NAM A2 Lite** | Plays Neural Amp Modeler captures of real amps and pedals, loaded into the IR slots | All |
+| **Click** | A metronome block on tap tempo | All |
+| **USB audio** | Record the main output and your dry guitar over USB on a Mac or PC, no driver (new, on by default) | All |
+| **Global EQ, Master Volume, input gate** | An EQ and a volume for everything the unit outputs, and a noise gate before your first block | All |
+| **Real names, capture names, Lighter DSP** | Real gear names on blocks, capture names on NAM's knob, and the same sound with about 14% less processing | All |
+| **111 amps and 112 preamps** | The HX Stomp's amps, already in the firmware but switched off | NAM + Amps, NAM + Amps + Effects |
+| **41 legacy cabs** | The HX Stomp's single-speaker cabs, with mic and distance | NAM + Amps, NAM + Amps + Effects |
+| **Drum Chapel** | A drum machine on tap tempo: seven kits, your own grooves | NAM + Amps + Effects |
+| **Synth Guy, Bass Guy** | A synth and a bass player that play along in time, with your own lines | NAM + Amps + Effects |
+| **Nine more new effects** | Fuzzes, octaves, glitch, drone and more: Bolt, Rocket!, Garrrry Tank, Doom Chug, Bam Crusher… | NAM + Amps + Effects |
+
+**In your browser** (Chrome or Edge, nothing to install):
+
+| Page | What it does |
+|---|---|
+| [Setup page](https://scottlynn73.github.io/hx-effects-nam-lite/) | Builds the firmware from Line 6's file and installs it; checks your presets first; turns `.nam` captures into files for the unit; Rescue puts Line 6's firmware back |
+| [Preset builder](https://scottlynn73.github.io/hx-effects-nam-lite/preset-builder/) | Builds presets with NAM, the amps, cabs and new effects, and sends them to the unit; live editing, snapshots, Command Center, footswitch labels and colours |
+| [NAM audition](https://scottlynn73.github.io/hx-effects-nam-lite/audition/) | Tries captures from TONE3000 on the unit while you play, and keeps the ones you like |
+| [Groove editor](https://scottlynn73.github.io/hx-effects-nam-lite/groove-editor/) | Drum grooves for Drum Chapel |
+| [Synth Guy editor](https://scottlynn73.github.io/hx-effects-nam-lite/synthguy-editor/) and [Bass Guy editor](https://scottlynn73.github.io/hx-effects-nam-lite/bassguy-editor/) | Synth and bass lines on a piano roll, with their sounds |
+| [Guide](https://scottlynn73.github.io/hx-effects-nam-lite/guide/) | How to use everything, with worked examples |
+
 **Made and maintained by [scottlynn73](https://github.com/scottlynn73)**: the HX Effects port, the new amps, cabs and
 effects, and the web pages. Built on [nocaseguy](https://github.com/nocaseguy)'s
 [hx-stomp-nam-lite](https://github.com/nocaseguy/hx-stomp-nam-lite) (see [Thanks](#thanks)); contributions are welcome
