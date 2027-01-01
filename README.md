@@ -319,6 +319,16 @@ an issue or contact the maintainer and it will be addressed promptly.
 *This notice describes what the repository contains and how it is meant to be used; it is not legal advice, and the
 maintainer is not a lawyer.*
 
+## Community add-ons
+
+Made by other people to go with this firmware. They aren't part of this project, so questions about them go to their
+authors.
+
+- **[HX-EditNam](https://github.com/aenima-x/HX-EditNam)** by [aenima-x](https://github.com/aenima-x): a native Mac
+  editor for the HX Effects, with support for NAM, the amps and the cabs. Build, tweak and organise your presets from
+  the Mac, with knob changes heard on the unit as you make them. Needs macOS 15 or later and one of this project's
+  builds on the unit.
+
 ## Thanks
 
 This project exists because of **[nocaseguy](https://github.com/nocaseguy)** and
