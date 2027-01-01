@@ -49,6 +49,59 @@ CH_MASK = 0x3                      # channels 1, 2 = front left, right; 3..8 unp
 START_SITE = 0x20003656            # audio class handler 0x20003634: SET_INTERFACE on interface 3 (recording),
 START_STOCK = b'\xfb\xd1'          # alternate != 0: `bne return` -> `bne start` (0x20003664), so opening the mic
 START_NEW = b'\x05\xd1'            # starts the stream too, not only interface 2 (playback) alternate 1
+# The audio class handler starts streaming on SET_INTERFACE and stops it when the IN interface (IF3) goes to
+# alternate 0, playback included; Windows idles the microphone on its own, which killed playback. Starting when
+# already running does nothing, so an endpoint the USB stack disabled at alternate 0 stayed unarmed. At HANDLER (the
+# interface in r2, the alternate in r3, the usbAudio context in r1) the handler now calls ALT_STUB, which keeps each
+# interface's alternate, stops the stream and starts it again if either interface is open.
+HANDLER, HANDLER_STOCK = 0x20003648, bytes.fromhex('022a09d0032c01d0')    # cmp r2,#2; beq; cmp r4,#3; beq
+START_FN, STOP_FN = 0x20003330, 0x200035a8      # usbAudio start / stop (context in r0)
+ALT_STUB = 0x200067d0                           # after the descriptor, below the zeroing
+
+
+def bl(at, to):
+    """Thumb BL at address at to address to."""
+    off = to - (at + 4)
+    assert -(1 << 24) <= off < (1 << 24) and not off & 1
+    sgn = 1 if off < 0 else 0
+    imm = off >> 1 & 0x3FFFFF
+    imm10, imm11 = imm >> 11 & 0x3FF, imm & 0x7FF
+    u = (off >> 1) & 0xFFFFFF
+    i1, i2 = u >> 22 & 1, u >> 21 & 1
+    j1, j2 = (~(i1 ^ sgn)) & 1, (~(i2 ^ sgn)) & 1
+    return struct.pack('<HH', 0xF000 | sgn << 10 | imm10, 0xD000 | j1 << 13 | j2 << 11 | imm11)
+
+
+def handler_redirect():
+    """At HANDLER: bl ALT_STUB; b +0 (to the handler's own `movs r0,#1; pop {r4,pc}`); nop"""
+    return bl(HANDLER, ALT_STUB) + struct.pack('<HH', 0xE000, 0xBF00)
+
+
+def alt_stub():
+    """Thumb (ARMv6-M), at ALT_STUB; r1 = context, r2 = interface, r3 = alternate:
+         push {r4,r5,lr}; movs r4,r1; adr r5,state
+         subs r2,#2; cmp r2,#1; bhi ret            @ only IF2 (OUT) and IF3 (IN)
+         strb r3,[r5,r2]                           @ that interface's alternate
+         movs r0,r4; bl STOP_FN                    @ stop (re-arms both endpoints on the start below)
+         ldrh r2,[r5,#0]; cmp r2,#0; beq ret
+         movs r0,r4; bl START_FN
+       ret: pop {r4,r5,pc}
+       state: .byte alt(IF2), alt(IF3)"""
+    a = ALT_STUB
+    h = lambda *v: struct.pack('<%dH' % len(v), *v)
+    c = bytearray(h(0xB530, 0x000C, 0xA500, 0x3A02, 0x2A01, 0xD800, 0x54AB, 0x0020))   # 0..15
+    c += bl(a + 16, STOP_FN)                                                         # 16
+    c += h(0x882A, 0x2A00, 0xD000, 0x0020)                                           # 20..27
+    c += bl(a + 28, START_FN)                                                        # 28
+    ret = len(c); c += h(0xBD30)                                                     # 32
+    c += b'\x00' * (-len(c) & 3)
+    state = len(c); c += b'\x00' * 4
+    put = lambda o, v: struct.pack_into('<H', c, o, v)
+    put(4, 0xA500 | (state - ((4 + 4) & ~3)) // 4)
+    put(10, 0xD800 | ((ret - (10 + 4)) // 2 & 0xFF))
+    put(24, 0xD000 | ((ret - (24 + 4)) // 2 & 0xFF))
+    return bytes(c)
+
 
 
 def descriptors(data, off):
@@ -163,7 +216,11 @@ def patch_e0(e0):
     for a in HID_IF_SITES:
         e0[fo(a, 2)] = 0x05
     e0[fo(START_SITE, 2):fo(START_SITE, 2) + 2] = START_NEW
-    data = cfg + b'\x00' * (-len(cfg) & 3)
+    assert len(cfg) <= ALT_STUB - DESC_VA, len(cfg)
+    assert bytes(e0[fo(HANDLER, 8):fo(HANDLER, 8) + 8]) == HANDLER_STOCK, 'audio class handler differs'
+    e0[fo(HANDLER, 8):fo(HANDLER, 8) + 8] = handler_redirect()
+    data = cfg + b'\x00' * (ALT_STUB - DESC_VA - len(cfg)) + alt_stub()
+    assert DESC_VA + len(data) <= 0x20006800
     return add_segment(bytes(l6ia.fix_internal_crcs(bytes(e0))), DESC_VA, data), cfg
 
 
