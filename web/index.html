@@ -368,6 +368,11 @@
     <label class="warning" id="fullAck" hidden><input type="checkbox" id="fullAckBox"><span><b>I understand:</b> NAM + Amps +
       Effects is the most experimental build, can change how my presets sound or stop the unit from starting, and comes
       with no support.</span></label>
+    <div class="checks" id="usbPick"><label><input type="checkbox" id="usbAudioBox" checked><span><b>USB audio</b>
+      <span class="chip">New</span>
+      <small>The HX Effects becomes a USB recording interface: plug it into a computer and record 8 channels (the main
+      output, and your dry guitar) with no driver. Sound from the computer doesn't play through it yet. New and
+      experimental: untick it if you don't want it, or if it gives you trouble.</small></span></label></div>
     <div class="includes" id="allBuilds">
       <p><b>Every build also includes:</b></p>
       <ul>
@@ -465,7 +470,7 @@
       <li>Connect the HX Effects to the computer with USB and turn it on.</li>
       <li>Open <b>Line 6 Updater</b>, sign in, and click your HX Effects.</li>
       <li>Click <b>Choose File</b> (not the normal update) and pick the downloaded file,
-        <code id="fwName">HX_Effects_v3.80.0_NAM_Amps.hxf</code>.</li>
+        <code id="fwName">HX_Effects_v3.80.0_NAM_Amps_UsbAudio.hxf</code>.</li>
       <li>Let it finish, about two minutes. <b>Don't unplug or switch off the HX Effects</b> while it updates. It
         restarts by itself. If Updater says something went wrong, run it again with the same file.</li>
     </ol>
@@ -769,18 +774,24 @@
   var STOCK_MD5 = "7c2ebdf1bffb6bcc5f89dda97f91e40c";
   var NAMES = { nam: "HX_Effects_v3.80.0_NAM.hxf", amps: "HX_Effects_v3.80.0_NAM_Amps.hxf", full: "HX_Effects_v3.80.0_NAM_Amps_Effects.hxf" };
   var LABELS = { nam: "NAM only", amps: "NAM + Amps", full: "NAM + Amps + Effects" };
-  var PLAYED = { full: true };     // builds of the current recipes played on a unit (2027-01-01: full ba7f1108, Bass Guy on 0x021f, both outputs; nam 25630486 and amps 7a110d06 not yet)
-  var OUT_NAME = NAMES.amps, choice = "amps";
+  // builds of the current recipes played on a unit (2027-01-01: full ba7f1108, Bass Guy on 0x021f, both outputs;
+  // full-usb 4b011444, USB recording checked on a Mac; nam 25630486 and amps 7a110d06, with or without USB, not yet)
+  var PLAYED = { full: true, "full-usb": true };
+  var OUT_NAME = NAMES.amps, choice = "amps", withUsb = true;
+  // the recipe and file for a build, with USB audio (PR 8: tools/usbaudio_patch.py, usbtap_patch.py) or without
+  function recipeKey(b, usb) { return b + (usb ? "-usb" : ""); }
+  function outName(b, usb) { return usb ? NAMES[b].replace(/\.hxf$/, "_UsbAudio.hxf") : NAMES[b]; }
+  function fullLabel(b, usb) { return LABELS[b] + (usb ? " with USB audio" : ""); }
   function picked() {
     var r = document.querySelector('input[name="build"]:checked');
     return r ? r.value : "amps";
   }
   function showAck() { $("fullAck").hidden = picked() !== "full"; }
   showAck();
-  Array.prototype.slice.call(document.querySelectorAll('input[name="build"]')).forEach(function (r) {
+  Array.prototype.slice.call(document.querySelectorAll('input[name="build"], #usbAudioBox')).forEach(function (r) {
     r.addEventListener("change", function () {
       showAck();
-      if (built && picked() !== choice) {
+      if (built && (picked() !== choice || $("usbAudioBox").checked !== withUsb)) {
         built = null; $("fwStatus").hidden = true; $("nav2").classList.remove("done"); $("s2").classList.remove("done"); usbWhy();
       }
     });
@@ -852,7 +863,7 @@
       $("fullAck").scrollIntoView({ behavior: "smooth", block: "center" });
       return;
     }
-    busy = true; built = null; choice = picked(); OUT_NAME = NAMES[choice];
+    busy = true; built = null; choice = picked(); withUsb = $("usbAudioBox").checked; OUT_NAME = outName(choice, withUsb);
     $("fwDrop").classList.add("busy");
     $("fwLog").textContent = "";
     $("fwBar").style.width = "4%";
@@ -871,9 +882,10 @@
         } else if (m.type === "done") {
           finish();
           built = new Blob([m.bytes], { type: "application/octet-stream" });
-          fwLog("result: " + OUT_NAME + ", MD5 " + m.md5 + (PLAYED[choice] ? " (the build played on a unit)" : " (the checked build)"));
+          var played = PLAYED[recipeKey(choice, withUsb)];
+          fwLog("result: " + OUT_NAME + ", MD5 " + m.md5 + (played ? " (the build played on a unit)" : " (the checked build)"));
           $("fwName").textContent = OUT_NAME;
-          fwShow("ok", "Verified: your " + LABELS[choice] + " firmware is ready.", (PLAYED[choice]
+          fwShow("ok", "Verified: your " + fullLabel(choice, withUsb) + " firmware is ready.", (played
             ? "It's byte for byte the file that was tested on a real HX Effects."
             : "It's byte for byte the build that passed every check (this one hasn't been played on a unit yet).")
             + " Install it from this page in step 3, or download it for Line 6 Updater.");
@@ -891,7 +903,7 @@
         fwLog("worker: " + (e.message || "error"));
         fwShow("bad", "That didn't work.", "Your browser couldn't run this step. Try a current Chrome, Edge, Firefox or Safari.");
       };
-      worker.postMessage({ stock: buf, build: choice }, [buf]);
+      worker.postMessage({ stock: buf, build: recipeKey(choice, withUsb) }, [buf]);
     }, function () {
       finish();
       fwShow("bad", "The file could not be read.", "Choose it again; if it's on a USB stick or network drive, copy it to the computer first.");

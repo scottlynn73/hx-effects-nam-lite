@@ -1444,3 +1444,17 @@ unaffected (they store the model, not the primitive).
 gives the same MD5). Flashed 2027-01-01 (booted, v3.80). The user reproduced the bug first on the old build (amp in
 L/Mono plus an unplugged cable in R = left only: silent), then on the new one: left alone, right alone, mono and Bass
 Guy all have sound. PLAYED stays { full: true }.
+
+## 2027-01-01: USB audio merged (PR 8) and on the setup page by default
+
+Bret's PR 8 merged (e00dc3f): `build.py nam|amps|full --with usbaudio` (tools/usbaudio_patch.py, usbtap_patch.py;
+docs/usb-audio.md). Full + USB (MD5 4b011444) flashed and checked on the user's Mac: class-compliant, 8 in / 8 out
+at 48 kHz (macOS asks "Allow accessory to connect?" the first time); recording clean, 1-2 = main out, 3-4 silent,
+5/7 dry, 6/8 +23 dB and clipping; playback from the computer does nothing (not implemented, as the doc says);
+preset builder and preset check still work over WebUSB. Boot took 31 s once (12 s without USB). Open questions to
+Bret on PR 8: the tap sits at 0xC6F00.. in Block 2, probably the DSP stack's space (stock loads to 0xC6F00, NAM
+code from 0xC7674); GAP should start at 0xC6F00; where PC playback went.
+
+Setup page: a "USB audio" tick box, on by default, picks web/recipe-<build>-usb.bin (file ..._UsbAudio.hxf);
+unticked, the old recipes. nam-usb 9235194b and amps-usb 6f54c4ad (the same MD5s Bret reported), full-usb 4b011444;
+each checked with recipe.py apply and with firmware-core.js in Node. PLAYED: full and full-usb.
