@@ -935,7 +935,7 @@
     })[0] || null;
   }
   // every preset read and checked: {cur, count, flagged: [{index, name, blob, missing, changed}]}; missing: blocks the
-  // target lacks; changed: blocks it plays as this repo's own effects ("Drum Chapel (Ratchet on Line 6's firmware)")
+  // target lacks; changed: blocks it plays as this repo's own effects ("Ratchet \u2192 Drum Chapel")
   async function scanPresets(api, target, progress) {
     var cur = await api.current(), list = await api.presetList(), flagged = [];
     for (var i = 0; i < list.length; i++) {
@@ -945,7 +945,7 @@
       try { res = PRESETCHECK.check(blob, target); } catch (e) { continue; }       // not a preset this page can read
       if (res.missing.length || res.changed.length)
         flagged.push({ index: p.index, name: p.name, blob: blob, missing: uniq(res.missing),
-                       changed: uniq(res.changed.map(function (c) { return c.name + " (" + c.stock + " on Line 6's firmware)"; })) });
+                       changed: uniq(res.changed.map(function (c) { return c.stock + " \u2192 " + c.name; })) });
     }
     return { cur: cur, count: list.length, flagged: flagged };
   }
@@ -1028,16 +1028,16 @@
       if (o.then) { row.appendChild(anyway); row.appendChild(stop); }
       var startsBad = bad.some(function (p) { return p.index === r.cur.index; }), parts = [];
       if (bad.length) parts.push(
-        el("p", null, bad.length + " use" + (bad.length > 1 ? "" : "s") + " blocks " + label + " doesn't have:"), tickList(bad, true),
-        (startsBad ? "The HX Effects starts on the last preset it played, so it may not start after the " + verb + ". " : "") +
-          "Loading a preset with blocks the firmware lacks can stop it from starting or freeze it.");
+        el("p", null, "These use blocks " + label + " doesn't have:"), tickList(bad, true),
+        "Loading one of these on the new firmware can freeze the HX Effects or stop it starting, so they're ticked to be cleared." +
+          (startsBad ? " The HX Effects starts on the last preset it played, and that's one of these." : ""));
       if (odd.length) parts.push(
-        el("p", null, odd.length + " use" + (odd.length > 1 ? "" : "s") + " blocks " + label + " plays as its own effects:"), tickList(odd, false),
-        "Made on Line 6's firmware, they start as these effects with the old block's settings. Tick the ones to clear; " +
-          "if you made them on this firmware (you're putting it on again), keep them.");
-      parts.push("Ticked presets are saved to a backup file on your computer first, then their slots are emptied. " +
-        "You can put the backup back later, from this page.", row, note);
-      boxShow(box, bad.length ? "bad" : "", r.flagged.length + " preset" + (r.flagged.length > 1 ? "s" : "") + " to look at before the " + verb + ":", parts);
+        el("p", null, "These use a block that " + label + " turns into one of its own effects:"), tickList(odd, false),
+        "They're safe to keep. If you made them on this project's firmware, they already use these effects and nothing changes. " +
+          "If you made them on Line 6's own firmware, they'll sound different: the new effect starts with the old block's settings.");
+      parts.push("Tick any presets you want to clear. They're saved to a backup file on your computer first, then emptied, " +
+        "and you can put them back later from this page.", row, note);
+      boxShow(box, bad.length ? "bad" : "", r.flagged.length + " preset" + (r.flagged.length > 1 ? "s" : "") + " to check before the " + verb, parts);
       sync();
       if (!o.then) done(true);       // a check on its own (Updater's): its button is free again; clearing still works
       clear.addEventListener("click", async function () {
