@@ -72,7 +72,7 @@
 
 <div class="layout">
 <nav class="toc" aria-label="Contents">
-  <details class="toc" id="tocd" open><summary class="ver">☰ Contents · Guide v1.9.0</summary>
+  <details class="toc" id="tocd" open><summary class="ver">☰ Contents · Guide v1.10.0</summary>
   <ol>
     <li><a href="#welcome">Welcome</a></li>
     <li><a href="#start">Before you start</a></li>
@@ -82,6 +82,7 @@
     <li><a href="#amps">Amps, preamps and cabs</a></li>
     <li><a href="#effects">The new effects</a></li>
     <li><a href="#global">Global features</a></li>
+    <li><a href="#usbaudio">USB audio</a></li>
     <li><a href="#snapshots">Snapshots</a></li>
     <li><a href="#commands">Command Center</a></li>
     <li><a href="#audition">NAM audition</a></li>
@@ -98,11 +99,11 @@
 
 <main>
 <section id="welcome">
-  <span class="eyebrow">HX Effects · NAM, Amps and Effects · guide for v1.9.0</span>
+  <span class="eyebrow">HX Effects · NAM, Amps and Effects · guide for v1.10.0</span>
   <h1>Welcome</h1>
   <p>Give the HX Effects you already own a longer, more useful life. This free project adds <b>NAM captures</b>
     (Neural Amp Modeler), the <b>HX Stomp's amps, preamps and cabs</b> (already in the firmware but switched off), new
-    effects, a Global EQ, an input gate and a master volume. Free browser tools build presets, try captures and make
+    effects, a Global EQ, an input gate, a master volume and USB audio recording. Free browser tools build presets, try captures and make
     drum grooves, synth lines and bass lines. Nothing to buy.</p>
   <p>Everything runs in Chrome or Edge on a Mac or Windows PC. You build the firmware yourself from Line 6's own file;
     nothing is uploaded and no firmware is hosted.</p>
@@ -144,7 +145,8 @@
   <h2>Install the firmware</h2>
   <ol>
     <li>Open the <a href="https://scottlynn73.github.io/hx-effects-nam-lite/">setup page</a>.</li>
-    <li>Pick a build (below).</li>
+    <li>Pick a build (below). Leave <b>USB audio</b> ticked to record from the unit over USB
+      (<a href="#usbaudio">USB audio</a>), or untick it to leave it out.</li>
     <li>Drop Line 6's <code>.hxf</code> file on it.</li>
     <li>Click <b>Install on my HX Effects</b>. On Windows, if the page can't see the unit, click <b>Download your
       firmware</b> and install it with Line 6 Updater › <b>Choose File</b>.</li>
@@ -262,6 +264,29 @@
   <div class="example"><b>Worked example: turn everything down for a quiet room</b>Hold <kbd>MODE</kbd>, press
     <kbd>FS3</kbd>: Master Volume is on the second knob. Turn it to 40 %, press <kbd>MODE</kbd> to go back. Every
     preset is now quieter, and stays so after power-off.</div>
+</section>
+
+<section id="usbaudio">
+  <h2>USB audio</h2>
+  <p>With <b>USB audio</b> ticked on the setup page (it is by default), the HX Effects becomes a USB recording
+    interface: plug it into a Mac or a Windows PC and record from it in any recording app, with no driver to install.
+    Thanks to <a href="https://github.com/Bretley">Bret Barkley</a>, who made it.</p>
+  <div class="tscroll"><table>
+    <tr><th>Input in your app</th><th>What it carries</th></tr>
+    <tr><td>1–2</td><td>The main output: your preset, as you hear it</td></tr>
+    <tr><td>3–4</td><td>Nothing (silent)</td></tr>
+    <tr><td>5 and 7</td><td>Your dry guitar, before any block: keep it to try other sounds on later, in a plugin</td></tr>
+    <tr><td>6 and 8</td><td>The dry guitar again, about 23 dB hotter: it clips, so use 5 or 7</td></tr>
+  </table></div>
+  <p>It runs at 48 kHz, 24-bit. On a Mac, the first time you plug the unit in, macOS asks <b>Allow accessory to
+    connect?</b>: click <b>Allow</b>. On Windows it shows up as "Microphone (HX Effects)"; apps that record in stereo
+    get the main output, and recording all 8 inputs needs an app that can record in Windows' exclusive mode.</p>
+  <div class="example"><b>Worked example: record your playing in GarageBand</b>Plug the HX Effects into the Mac, open
+    GarageBand and make an audio track. In GarageBand › Settings › Audio/MIDI, set the input device to <b>HX
+    Effects</b>. Pick input 1+2 (stereo) on the track to record the preset, and record. To keep a clean copy for later,
+    add a second track on input 5 (mono).</div>
+  <p><b>Not yet:</b> sound from the computer doesn't play through the HX Effects, so keep your computer's normal
+    speakers or headphones as its output. The preset builder, the setup page and the other tools work as before.</p>
 </section>
 
 <section id="snapshots">
@@ -445,6 +470,8 @@
       EQ, until the next power-up.</li>
     <li>Presets made with the preset builder before v1.7.0 only switch Snapshot 1 properly: open and send them
       again.</li>
+    <li>USB audio is new and experimental: it records, but doesn't play sound from the computer yet. If it gives you
+      trouble, build again with <b>USB audio</b> unticked.</li>
     <li>Command Center: commands marked "not yet checked on a unit" follow the firmware's own tables but haven't been
       confirmed on a unit.</li>
   </ul>
@@ -465,6 +492,8 @@
   <h2>What changed</h2>
   <div class="tscroll"><table>
     <tr><th>Release</th><th>New</th></tr>
+    <tr><td>v1.10.0</td><td>USB audio: record the main output and your dry guitar over USB, no driver needed (by Bret Barkley)</td></tr>
+    <tr><td>v1.9.1</td><td>Fixed: the left output went silent in stereo with the NAM + Amps + Effects build; custom footswitch labels and LED colours in the preset builder (by lyzband); a preset check before you install</td></tr>
     <tr><td>v1.9.0</td><td>Bass Guy, an electric bass player block (Finger, Pick, Driven), and its editor with 16 starting lines and 12 style loops; Bolt, Rocket!: two in a preset at once (was eight)</td></tr>
     <tr><td>v1.8.0</td><td>Synth Guy, a synth sequencer block, and its editor with 20 starting lines; Bam Crusher: two in a preset at once (was four)</td></tr>
     <tr><td>v1.7.0</td><td>Snapshots from the preset builder switch properly; Command Center; copy a preset to another slot; copy and paste blocks; Clear all blocks; this guide</td></tr>
