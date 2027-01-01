@@ -22,7 +22,7 @@ and Geiger alone, build/HX_Effects_v3.80.0_All.hxf.
                 NAM's slots and Click's data. With any overlay in the set (the default) it is an overlay
                 itself (since 2026-12-22, two slots), so its Block 3 room goes to the overlay region.
   Bass Guy      bass-line sequencer (effects/bassguy), an overlay on Phaze Eko (Delay > Legacy), primitive
-                0x261a, tempo-synced; its graph member asks for 2,048 SDRAM words (the string), its tables
+                0x021f, tempo-synced; its graph member asks for 2,048 SDRAM words (the string), its tables
                 in Blob 0, its bank in User IR slot 119 (tools/bassguy-editor).
 
   --with commander          adds Commander (square-wave octave fuzz, effects/commander) on the mono
@@ -297,7 +297,8 @@ EFFECTS = {
     # Bass Guy on Phaze Eko (the user's choice, 2026-12-21; the only Phaze Eko, mono, Delay > Legacy): an ordinary
     # tempo-synced delay host, as Synth Guy's; its graph member asks for the string's 2,048-word line in SDRAM
     'bassguy': dict(takeover='L6PhazeEko', name='HD2_DelayBassGuy', display='Bass Guy', cost=700,
-                    prim=0x261A,   # no stock model uses it, and it shares its routine with none that is used (docs/bassguy-plan.md)
+                    prim=0x021F,   # no stock model or the top-level program uses it, and it shares its routine with none that is used.
+                    # Was 0x261A until 2027-01-01: the top-level program's bus read to the main outputs (issue 11)
                     params=BASSGUY_PARAMS, entry='OVL_ENTRY_BASSGUY', sync=True, sdram=0x800),   # = BASSGUY_LINE; worst 7,969 cycles in ssim
     'purewhitey': dict(takeover='HD2_DistTycoctaviaFuzzMono', name='HD2_DistPureWhitey', display='Pure Whitey', cost=700, prim=0x2AAC,
                        params=PUREWHITEY_PARAMS, entry='OVL_ENTRY_PUREWHITEY'),   # worst 2,547 cycles in ssim; ring in DDR2

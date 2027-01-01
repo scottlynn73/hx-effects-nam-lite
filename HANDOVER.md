@@ -1430,3 +1430,17 @@ stays 500 (the user's choice; not measured). Merged to main (fa9a47f). web/recip
 nothing else changed. The editor's starters: 20 in a new bank (slow minor-key lines first, then Grit/Round bass and
 the classic synth lines; the page's own Grit, Round, Dirge and Abyss voices, no fuzz on the basses: Fuzz above 0
 squares the signal off), "Load all 20" to restore them.
+
+## 2027-01-01: Bass Guy silenced the left output (issue 11, fixed)
+
+Bret (issue 11) found every build with Bass Guy lost the left main output. Cause: Bass Guy hooked primitive 0x261a,
+which no stock *model* uses but the top-level program does: root member 66, the bus read that carries the mix to the
+main outputs (buffers 2 L, 3 R; docs/global-eq-findings.md). verify_all's `stock_prim_users` only scanned model
+graphs. Fix: Bass Guy on **0x021f** (no model, not the top-level program, shares no used routine); `stock_prim_users`
+now also scans Blob 0's root members. Other clean spares then: 0x000e, 0x0205, 0x0087, 0x020d. Presets are
+unaffected (they store the model, not the primitive).
+
+`build.py full --quick` -> MD5 ba7f11085a66b1f3d8bd79fbd8adcc8c, verified ALL OK; web/recipe-full.bin remade (apply
+gives the same MD5). Flashed 2027-01-01 (booted, v3.80). The user reproduced the bug first on the old build (amp in
+L/Mono plus an unplugged cable in R = left only: silent), then on the new one: left alone, right alone, mono and Bass
+Guy all have sound. PLAYED stays { full: true }.

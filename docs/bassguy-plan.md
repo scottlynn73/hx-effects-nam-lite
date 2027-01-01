@@ -38,7 +38,9 @@ ready for your decisions.
    **mono** (Entry 3 `subcategory: mono`, Delay › Legacy), has tempo sync (Time, SyncSelect1, TempoSync1), browser
    block type 0x08, is on no special-delay list, and no effect uses it. Note: it is the only Phaze Eko (no stereo
    version), so the unit loses Phaze Eko altogether.
-2. **Primitive id: 0x261a** (no stock model uses it, shares no routine with a used one; verified). Synth Guy takes
+2. **Primitive id: 0x021f** (no stock model and not the top-level program uses it, shares no routine with a used
+   one). It was 0x261a until 2027-01-01, checked against the models only: 0x261a is the top-level program's bus read
+   to the main outputs (member 66), so every build with Bass Guy lost the left output (issue 11). Synth Guy takes
    0x012c.
 3. **Fallback**: silence (recommended, as for Synth Guy), or a built-in demo line.
 4. **Editor**: Bass Guy as a mode of the Synth Guy editor (recommended) or its own page (below).

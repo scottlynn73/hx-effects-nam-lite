@@ -335,7 +335,7 @@ check(not shared, f'no byte of internal memory used by two kernels ({len(used)} 
 
 
 def stock_prim_users(img, prims):
-    """{primitive: stock models whose graph uses it}, from every model's Entry 4 blob: its nodes, and the composites
+    """{primitive: stock models (and top-level program members) whose graph uses it}, from every model's Entry 4 blob: its nodes, and the composites
     they name expanded to leaf primitives. A model blob can name a primitive directly, not only through Blob 0 (how
     Industrial Fuzz names 0x0833, which Bethblahem's kernel took over until 2026-11-29)."""
     import entry4_blob as e4b
@@ -348,6 +348,13 @@ def stock_prim_users(img, prims):
             for p in (e4b.expand_composite_primitives(b0, t) if 0x600000 <= t < 0x601000 else [t]):
                 if p in out:
                     out[p].add(m['name'])
+    # the top-level program (Blob 0's root members) runs under every preset: its primitives are taken too. Bass Guy
+    # sat on 0x261a, the bus read to the main outputs, until 2027-01-01 (issue 11): the left output went silent
+    for i in range(b0[10]):
+        p = b0[b0[11] + 20 * i + 6]
+        for q in (e4b.expand_composite_primitives(b0, p) if 0x600000 <= p < 0x601000 else [p]):
+            if q in out:
+                out[q].add(f'top-level program member {i}')
     return out
 
 

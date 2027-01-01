@@ -17,7 +17,7 @@ yet; this is the plan to approve.
 2. **Primitive id: 0x012c** (no stock model's graph uses it, and it shares its routine with no used primitive;
    verified with verify_all's `stock_prim_users` method on every model blob). The prompt's list is out of date:
    **0x012d and 0x0130 share their routine with 0x92, which a stock block uses** (the Nonlinear risk), and 0x0104 /
-   0x0105 are taken (Drum Chapel, Bethblahem). 0x261a is the other clean one: keep it for Bass Guy.
+   0x0105 are taken (Drum Chapel, Bethblahem). 0x261a looked like the other clean one, but the top-level program uses it (the main outputs' bus read; issue 11): Bass Guy now takes 0x021f.
 3. The fallback (below): **silence**, recommended, or a built-in demo line.
 4. **Blob 0 room**: Synth Guy turned out 133 words over; you chose two Ottobit ring slots instead of four (+4,096
    words), which also leaves room for Bass Guy. See "Built".
