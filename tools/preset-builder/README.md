@@ -107,12 +107,23 @@ while the block is on and dim while it is off. Everything below travels both way
   examples, such as switches 1-4 for four snapshots with 5 and 6 left for effects. A switch with a command can't also
   hold a block. Footswitch commands work in Stomp mode; for FS1 and FS4, set Stomp Mode Switches to 6 Swtch.
 - **Footswitch** and **MIDI CC** for a block's on/off, in its On/off by row (several blocks may share a footswitch).
+- **FS Label** appears below that row when a block has a footswitch. Type the name for the unit's scribble strip;
+  edited names are limited to 16 printable ASCII characters and shared by assignments on that FS. Leave it empty
+  to use automatic model/knob names (including Real names). Imported assignment labels and saved text/options are retained until
+  that FS is explicitly renamed or cleared. Save/Open JSON keeps both modes. Label edits need **Apply to unit** in
+  Live edit. Names use native Customize text/enable fields; the base label and actual effect model stay intact.
+  See [the field reference and tests](../../docs/footswitch-labels.md).
 - **Knob controllers**: under each knob, Fixed, Per snapshot (a value per snapshot: set it with the knob in each
   snapshot), EXP 1/2, FS1–6 (switches between Min and Max) or MIDI CC (with Min and Max).
+- **FS LED Color**: beside FS Label, choose Auto, White, Red, Dark Orange, Light Orange, Yellow, Green,
+  Turquoise, Blue, Violet, Pink or Off from the unit's palette. The setting belongs to the FS, so shared assignments
+  use the same colour. Auto clears the custom colour. JSON and `.hlx` preserve it; Send to unit or Live edit's
+  **Apply to unit** applies it to the hardware. The small swatch is a screen preview.
 - **IR blocks** list the IRs on the unit by name (read over USB).
 
 **Save / Open** keep all of the above in a `.json` file. **Export .hlx** writes an HX Edit preset file (blocks, both
-paths, split and merge settings, snapshot names; not snapshot states or controllers), and **Open** also takes an
+paths, split and merge settings, snapshot names, block footswitch assignments/custom labels and saved colour
+metadata; not snapshot states or controllers), and **Open** also takes an
 `.hlx`. The .hlx frame is written by the page; blocks carry the firmware's model and knob names, which are HX Edit's.
 A custom effect goes into an .hlx as the stock block it took over (mono), with its own knob values.
 
@@ -140,3 +151,9 @@ running on the unit, and from then on sends every knob move and block on/off to 
 Values are compared as float32, as the unit stores them, so a preset read back matches the editor that built it.
 Tested on an HX Effects (full build): knobs, on/off, Save to slot, Apply after adding a block, and following the unit,
 over sessions of several minutes.
+
+FS Label offline regression checks (Node only, no firmware file or device):
+
+```bash
+node tools/preset-builder/test_labels.js
+```

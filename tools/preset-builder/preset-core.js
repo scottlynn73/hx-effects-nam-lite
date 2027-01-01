@@ -9,6 +9,8 @@
 //   spec     {name, split, merge, split_values, merge_values, blocks: [{pos, model, values, on, footswitch, label, midi_bypass, snapshot_bypass}],
 //            snapshots: {...}, controls: [...]}, as
 //            preset_send.py build takes it; model is a firmware model name, values by position or by knob name
+//            Browser extensions: footswitch_labels {1..6: text} overrides a whole switch (empty = automatic);
+//            fs_entry on a block/control/command preserves imported label and outer switch-entry metadata.
 //   models   FW_MODELS.builds[build]: {name: [pid, block type, [[knob, type, default, min, max], ...], display name]}
 //   irMd5s   {IR slot: MD5 hex} of the unit's User IRs (for IR blocks)
 (function (root) {
@@ -260,6 +262,37 @@
       [12, false], [14, rawz("")], [13, false], [16, 0], [15, false]);
   const knobRange = p => p[1] === 3 ? [F(p[3] ?? NaN), F(p[4] ?? NaN)] : p[1] === 2 ? [p[3], p[4]] : [false, true];
 
+  // Keep labels/Customize metadata read from the unit. An explicit switch-wide override
+  // wins over every assignment; an empty override restores each assignment's default.
+  const cleanFsLabel = (text, trim = true) => {
+    const ascii = String(text).replace(/[^\x20-\x7e]/g, "");
+    return (trim ? ascii.trim() : ascii).slice(0, 16);
+  };
+  function restoreFsEntry(entry, saved, labels, f, colours) {
+    const inner = entry.pairs.find(p => p[0] === 11)[1];
+    const set = (map, key, val) => { const p = map.pairs.find(p => p[0] === key); if (p) p[1] = val; };
+    const override = Object.prototype.hasOwnProperty.call(labels || {}, f);
+    if (saved) {
+      if (typeof saved.label === "string") set(inner, 5, rawz(saved.label));
+      for (const k of [12, 13, 15, 16]) if (typeof saved[k] === "boolean" || typeof saved[k] === "number") set(entry, k, saved[k]);
+      set(entry, 14, rawz(typeof saved.custom === "string" ? saved.custom : ""));
+      if (typeof saved.led === "number" && saved.enabled === inner.pairs.find(p => p[0] === 7)[1]) set(inner, 6, saved.led);
+    }
+    if (override) {
+      const label = cleanFsLabel(labels[f]);
+      // Native Customize: keep the assignment's base name; enable separate custom text.
+      set(entry, 13, !!label);
+      set(entry, 14, rawz(label));
+    }
+    if (Object.prototype.hasOwnProperty.call(colours || {}, f)) {
+      const colour = colours[f];
+      if (!Number.isInteger(colour) || colour < 0 || colour > 11) throw new Error(`footswitch ${f}: colour must be 0..11`);
+      set(entry, 15, colour !== 0);
+      set(entry, 16, colour);
+    }
+    return entry;
+  }
+
   function applyControls(blob, spec, models) {
     const body = parse(blob).body, snaps = body[10][10], n = snaps.length, nslots = snaps[0][2].length;
     blob = replaceNode(blob, [4], Array(body[4].length).fill(null));
@@ -304,7 +337,7 @@
         const st = (sp.states || {})[pos];
         // a looper's switch is stored off and dim whatever the block's state (every saved preset, 2026-11-22)
         const on = SHORT_LOOPERS.includes(b.model) ? false : st && st.length ? !!st[cur] : b.on !== false;
-        push(fs, +f, footswitch(pos, b.label || m[3] || b.model, on, m[4] || "")[0]);
+        push(fs, +f, restoreFsEntry(footswitch(pos, b.label || m[3] || b.model, on, m[4] || "")[0], b.fs_entry, spec.footswitch_labels, f, spec.footswitch_colors));
       }
     }
     const knobs = [];
@@ -320,10 +353,10 @@
       const r = knobRange(p);
       const lo = "min" in c ? value(p[1], c.min) : r[0], hi = "max" in c ? value(p[1], c.max) : r[1];
       if (c.source === "midi" && c.cc == null) throw new Error('controls: a midi control needs "cc"');
-      knobs.push([c.source, +c.pos, ki, p, lo, hi, c.source === "midi" ? +c.cc : 4, null, c.label || null]);
+      knobs.push([c.source, +c.pos, ki, p, lo, hi, c.source === "midi" ? +c.cc : 4, null, c.label || null, c.fs_entry]);
     }
     if (knobs.length > nslots) throw new Error(`at most ${nslots} controlled knobs in a preset`);
-    knobs.forEach(([src, pos, ki, p, lo, hi, cc, vals, label], slot) => {
+    knobs.forEach(([src, pos, ki, p, lo, hi, cc, vals, label, saved], slot) => {
       const cid = nextId++;
       if (vals == null) {
         const v = parse(blob).body[0][22][pos][20][11][4][ki];
@@ -335,7 +368,7 @@
       for (let k = 0; k < n; k++) blob = replaceNode(blob, [10, 10, k, 2, slot], [false, cid, vals[k]]);
       push(lists, SOURCES[src], M([0, cid], [1, M([0, SOURCES[src]], [1, cc], [2, lo], [3, hi], [4, 0], [5, pos],
                                                    [6, M([28, 0], [29, ki], [41, false])], [7, 0], [13, false])]));
-      if (src.startsWith("fs")) push(fs, +src.slice(2), fsKnob(pos, ki, label || p[0]));
+      if (src.startsWith("fs")) push(fs, +src.slice(2), restoreFsEntry(fsKnob(pos, ki, label || p[0]), saved, spec.footswitch_labels, +src.slice(2), spec.footswitch_colors));
     });
     for (const [source, entries] of lists) blob = replaceNode(blob, [4, source], entries.slice().reverse());
     // Command Center commands on footswitches (sources 6..11) take the switch for themselves (see applyCommands)
@@ -343,7 +376,7 @@
       const f = +c.source - 5;
       if (f < 1 || f > 6) continue;
       if (fs.has(f)) throw new Error(`footswitch ${f}: has a block or knob and a Command Center command; give the command a switch of its own`);
-      fs.set(f, [fsCommand(c.label || CMD_LABEL[c.type] || "Command")]);
+      fs.set(f, [restoreFsEntry(fsCommand(c.label || CMD_LABEL[c.type] || "Command"), c.fs_entry, spec.footswitch_labels, f, spec.footswitch_colors)]);
     }
     for (const [f, entries] of fs) {
       // field 10, in assignment order (HX Edit, 2026-11-22): the first entry 7 if it turns a block on/off, 0 if it
@@ -440,7 +473,8 @@
     return blob;
   }
 
-  const api = { build, parse, spans, replaceNode, setInPlace, makeBlock, encode, decodeAt, M, Raw, F };
+  const api = { build, parse, spans, replaceNode, setInPlace, makeBlock, encode, decodeAt, M, Raw, F, led,
+    cleanFsLabel, commandLabel: type => CMD_LABEL[type] || "Command" };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.PRESET = api;
 })(typeof self !== "undefined" ? self : this);

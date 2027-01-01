@@ -234,12 +234,20 @@
       blocks.set(pos, { name, vals: fwValues(m, b, fwm), types: fwm[2].map(p => p[1]), n: fwm[2].length,
         on: !!b.enabled, short: isShortLooper(b) });
     }));
-    const ctl = b => Object.fromEntries(Object.entries(b.ctl || {}).map(([k, c]) => [k, [c.src, c.min, c.max, c.cc]]));
+    const ctl = b => Object.fromEntries(Object.entries(b.ctl || {}).sort(([a], [b]) => a.localeCompare(b)).map(([k, c]) => [k, [c.src, c.min, c.max, c.cc]]));
+    const spec = buildSpec().spec;
+    const fs = [
+      ...spec.blocks.filter(b => b.footswitch).map(b => ["block", b.pos, 0, b.footswitch, b.fs_entry]),
+      ...spec.controls.filter(c => c.source.startsWith("fs")).map(c => ["knob", c.pos, c.knob, +c.source.slice(2), c.fs_entry]),
+      ...spec.commands.filter(c => c.source >= 6 && c.source <= 11).map(c => ["command", 0, 0, c.source - 5, c.fs_entry])
+    ].sort((a, b) => JSON.stringify(a.slice(0, 4)).localeCompare(JSON.stringify(b.slice(0, 4))));
     const parts = {
       "the blocks": [...blocks].map(([p, x]) => [p, x.name]), "the split": state.split, "the merge": state.merge,
       "the split's settings": state.splitBlock, "the merge's settings": state.mergeBlock,
       "the snapshot": state.snaps.cur, "snapshot names": state.snaps.names, "the firmware choice": state.build,
       "footswitches": state.rows.map(row => row.map(b => b && b.fs)),
+      "footswitch colours": fs.map(([kind, pos, knob, f, e]) => [kind, pos, knob, f, !!e[15], e[15] ? e[16] : 0]),
+      "footswitch labels": fs.map(([kind, pos, knob, f, e]) => [kind, pos, knob, f, e.label, !!e[12], !!e[13], e[13] ? e.custom : ""]),
       "MIDI bypass": state.rows.map(row => row.map(b => b && b.midiCC)),
       "snapshot bypass": state.rows.map(row => row.map(b => b && b.snapBypass)),
       "controllers": state.rows.map(row => row.map(b => b && ctl(b))),
