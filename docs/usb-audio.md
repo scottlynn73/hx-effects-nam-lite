@@ -100,9 +100,8 @@ What the PC plays arrives in the SP2A link buffers (the ARM fills them from USB)
   - empty preset: ch3 -> left at 0.00 dB, ch4 -> right at 0.00 dB, nothing across (the other side at -106 dB or
     lower), residual at the input's own noise floor (about -99 dBFS);
   - a preset with a mono amp: ch3 runs through it to both sides;
-  - the preset's input setting doesn't matter.
   (An earlier measurement on an image with more of our patches, 2026-12-24, had ch3 at -6 dB on the left and ch4 on
-  both sides; measure on your own build if the levels matter.)
+  both sides, and the preset's input setting changed nothing; measure on your own build if the levels matter.)
   So a DI played on 3-4 and recorded on 1-2 is a reamp. Stereo players leave 3-4 silent.
 - **Stream start and stop** (`usbaudio_patch.py`): the stock audio class handler stopped the whole stream when the
   recording interface went to alternate 0, playback included, and Windows idles the microphone on its own, which cut
