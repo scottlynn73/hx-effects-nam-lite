@@ -182,6 +182,11 @@
   .ed-title .sub { font-size: 11px; color: var(--muted); }
   .ed-opts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-bottom: 16px; font-size: 12px; color: var(--muted); }
   .ed-opts label { display: inline-flex; align-items: center; gap: 6px; }
+  .fs-label { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: -6px 0 16px; font-size: 12px; color: var(--muted); }
+  .fs-label input { width: 190px; max-width: 100%; background: var(--panel-2); color: var(--text);
+    border: 1px solid var(--line-2); border-radius: 6px; padding: 5px 8px; }
+  .fs-label .hint { flex-basis: 100%; margin: 0; font-size: 11px; }
+  .fs-colour-swatch { display: inline-block; width: 12px; height: 12px; border: 1px solid var(--muted); border-radius: 50%; }
   .ed-opts-h { font-weight: 700; color: var(--text); text-transform: uppercase; letter-spacing: .06em; font-size: 11px; }
   .power { width: 34px; height: 34px; border-radius: 50%; border: 2px solid var(--line-2); background: var(--panel-2);
     display: inline-flex; align-items: center; justify-content: center; color: var(--muted); }
@@ -289,7 +294,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pako/2.1.0/pako.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/spark-md5/3.0.2/spark-md5.min.js"></script>
 <!-- ?v=: change it whenever these files change, so a browser never runs an old copy beside a new page -->
-<script src="preset-core.js?v=20261221a"></script>
+<script src="preset-core.js?v=20261228d"></script>
 <script src="fw-reader.js?v=20261122b"></script>
 <script src="fw-catalog.js?v=20261214a"></script>
 <script src="real-names.js?v=20261127a"></script>
@@ -553,12 +558,15 @@ const defaultFlow = kind => ({ model: "@" + kind, stereo: false, values: Object.
 const flowValues = kind => FLOW_PARAMS[kind].map(p => state[kind + "Block"].values[p.symbolicID] ?? p.default);
 // state.cmds: Command Center, [{src 0..13, type, vals: [NSNAP][7]}] (commandCenter, below)
 let state = { name: "New Preset", device: "hfx", build: "full", rows: emptyRows(2), split: 1, merge: 10, snaps: defaultSnaps(),
-  splitBlock: defaultFlow("split"), mergeBlock: defaultFlow("merge"), cmds: [], sel: { row: 0, slot: 0 } };
+  splitBlock: defaultFlow("split"), mergeBlock: defaultFlow("merge"), cmds: [], fsLabels: {}, fsColors: {}, sel: { row: 0, slot: 0 } };
 let ui = { group: "Distortion", query: "", realNames: true, fairCosts: true };   // every build.py build has both (2026-12-05)
 // a saved page (browser storage or a file from Save file): true if it was usable
 function adoptState(saved) {
   if (!(saved && DEVICES[saved.device] && Array.isArray(saved.rows) && (saved.rows.length === 1 || saved.rows.length === 2))) return false;
-  state = { split: 1, merge: 10, snaps: defaultSnaps(), splitBlock: defaultFlow("split"), mergeBlock: defaultFlow("merge"), cmds: [], ...saved, sel: { row: 0, slot: 0 } };
+  state = { split: 1, merge: 10, snaps: defaultSnaps(), splitBlock: defaultFlow("split"), mergeBlock: defaultFlow("merge"), cmds: [], fsLabels: {}, fsColors: {}, ...saved, sel: { row: 0, slot: 0 } };
+  state.fsLabels = Object.fromEntries(Object.entries(state.fsLabels || {}).filter(([f, label]) => /^[1-6]$/.test(f) && typeof label === "string")
+    .map(([f, label]) => [f, cleanFsLabel(label)]));
+  state.fsColors = Object.fromEntries(Object.entries(state.fsColors || {}).filter(([f, colour]) => /^[1-6]$/.test(f) && Number.isInteger(colour) && colour >= 0 && colour <= 11));
   if (!Array.isArray(state.cmds)) state.cmds = [];
   if (state.rows.length === 1) state.rows.push(Array(SLOTS).fill(null));
   if (!BUILDS[state.build]) state.build = "full";
@@ -595,12 +603,105 @@ try {
   ui.irs = JSON.parse(localStorage.getItem(STORE_KEY + "-irs") || "null");
 } catch (e) { /* storage unavailable: start fresh */ }
 function save() {
+  pruneFsLabels();
   try {
     localStorage.setItem(STORE_KEY, JSON.stringify(state));
     localStorage.setItem(STORE_KEY + "-ui", JSON.stringify({ group: ui.group, channel: ui.channel, realNames: !!ui.realNames,
                                                          fairCosts: !!ui.fairCosts, defaults2: true }));
     if (ui.irs) localStorage.setItem(STORE_KEY + "-irs", JSON.stringify(ui.irs));
   } catch (e) { /* ignore */ }
+}
+
+// Switch names belong to FS1..6, even though they are edited beside a block's FS picker.
+// Keep imported assignment labels separate: a shared switch can arrive with different
+// block/knob labels, which must survive until the user explicitly edits its shared name.
+const cleanFsLabel = PRESET.cleanFsLabel;
+const presetText = x => (x instanceof Uint8Array ? new TextDecoder().decode(x) : String(x ?? "")).replace(/\0[\s\S]*$/, "");
+function readFsEntry(e) {
+  const saved = { label: presetText(e[11][5]), custom: presetText(e[14]),
+    led: e[11][6], enabled: e[11][7] };
+  for (const k of [12, 13, 15, 16]) if (typeof e[k] === "boolean" || typeof e[k] === "number") saved[k] = e[k];
+  return saved;
+}
+function fsAssignments(f) {
+  const entries = [];
+  for (const b of state.rows.flat().filter(Boolean)) {
+    if (b.fs === f) entries.push(b.fsEntry);
+    for (const c of Object.values(b.ctl || {})) if (c.src === "fs" + f) entries.push(c.fsEntry);
+  }
+  for (const c of state.cmds || []) if (c.type && c.src === f + 5) entries.push(c.fsEntry);
+  return entries;
+}
+function pruneFsLabels() {
+  state.fsLabels ||= {};
+  for (const f of Object.keys(state.fsLabels)) if (!fsAssignments(+f).length) delete state.fsLabels[f];
+  state.fsColors ||= {};
+  for (const f of Object.keys(state.fsColors)) if (!fsAssignments(+f).length) delete state.fsColors[f];
+}
+// Stock 3.80 fsStompModel palette, including explicit Off (11). Swatches are previews.
+const FS_COLOURS = [
+  ["Auto", null], ["White", "#ffffff"], ["Red", "#ff0003"], ["Dark Orange", "#ff2d00"],
+  ["Light Orange", "#ff9900"], ["Yellow", "#ffff00"], ["Green", "#00ff00"], ["Turquoise", "#00ff80"],
+  ["Blue", "#0032ff"], ["Violet", "#8032ff"], ["Pink", "#ff4080"], ["Off", "#000000"]
+];
+function fsColorValue(f) {
+  if (Object.prototype.hasOwnProperty.call(state.fsColors || {}, f)) return state.fsColors[f];
+  const saved = fsAssignments(f).find(e => e && e[15]);
+  return saved && Number.isInteger(saved[16]) ? saved[16] : 0;
+}
+function setFsColor(f, colour) {
+  if (!Number.isInteger(colour) || colour < 0 || colour >= FS_COLOURS.length) return;
+  state.fsColors ||= {};
+  state.fsColors[f] = colour;
+  save();
+}
+function fsLabelValue(f) {
+  if (Object.prototype.hasOwnProperty.call(state.fsLabels || {}, f)) return state.fsLabels[f];
+  const saved = fsAssignments(f).find(e => e && e[13] && e.custom);
+  return saved ? saved.custom || saved.label : "";
+}
+// Copy only switch customization to a new assignment; its base name/LED belong to its own model or knob.
+function inheritedFsEntry(f) {
+  const entries = fsAssignments(f).filter(Boolean);
+  if (!entries.length) return undefined;
+  const label = entries.find(e => e[13] && e.custom), colour = entries.find(e => e[15]);
+  return { custom: label ? label.custom : "", 13: !!label, 15: !!colour, 16: colour ? colour[16] : 0 };
+}
+// One effective representation for native builds, HLX exports and Live Edit comparisons.
+function fsEntryFor(f, saved, defaultLabel) {
+  const entry = { label: defaultLabel, custom: "", 12: false, 13: false, 15: false, 16: 0,
+    ...(saved || inheritedFsEntry(f)) };
+  if (Object.prototype.hasOwnProperty.call(state.fsLabels || {}, f)) {
+    entry.custom = cleanFsLabel(state.fsLabels[f]); entry[13] = !!entry.custom;
+  }
+  if (Object.prototype.hasOwnProperty.call(state.fsColors || {}, f)) {
+    entry[16] = state.fsColors[f]; entry[15] = entry[16] !== 0;
+  }
+  return entry;
+}
+function blockDisplayName(b) {
+  return (b.fs && fsLabelValue(b.fs)) || byId[b.model]?.name || b.model;
+}
+function blockEditorDetail(b, row, slot) {
+  const m = byId[b.model], custom = b.fs && fsLabelValue(b.fs);
+  return `${row ? "Path B" : "Path A"} · slot ${slot + 1} · ${m.group}` +
+    (custom ? "" : ` · ${m.fw && m.fw.build ? "added by this repo's firmware" : m.id}`) +
+    ` · ≈ ${blockLoad(b).toFixed(1)}% DSP` +
+    (isOverlay(b) ? ` · overlay effect: +${OVERLAY_SWAP}% with another overlay in the preset` : "");
+}
+function setFsLabel(f, text) {
+  state.fsLabels ||= {};
+  state.fsLabels[f] = cleanFsLabel(text); // Empty is an explicit request to restore automatic names.
+  save();
+}
+function assignFs(b, f) {
+  if (b.fs !== f) {
+    const inherited = f ? inheritedFsEntry(f) : undefined;
+    delete b.fsEntry;
+    if (inherited) b.fsEntry = inherited;
+  }
+  b.fs = f || null;
+  pruneFsLabels();
 }
 
 // ---------- model helpers ----------
@@ -998,6 +1099,7 @@ function junction(kind, grid, bPath) {
 function renderSlot(b, r, s) {
   const sel = !state.sel.flow && state.sel.row === r && state.sel.slot === s;
   const m = b && byId[b.model];
+  const name = m && blockDisplayName(b);
   const taken = !m && !!state.rows[1 - r][s];       // the place is used by the other path
   // an empty place shows once, on path A as on the unit; its path B spot appears only while a block is dragged
   const spare = !m && !taken && r === 1;
@@ -1006,12 +1108,12 @@ function renderSlot(b, r, s) {
     id: `slot-${r}-${s}`,
     class: "cell" + (sel ? " sel" : "") + (m && !b.enabled ? " off" : "") + (full ? " full" : "") + (taken ? " taken" : "") + (spare ? " spare" : ""),
     style: `grid-column:${s + 2};grid-row:${r + 1};` + (m ? `--c:${COLORS[m.group]}` : ""),
-    title: m ? `${m.name}${b.enabled ? "" : " (bypassed)"}`
+    title: m ? `${name}${b.enabled ? "" : " (bypassed)"}`
       : taken ? `Place ${s + 1} is used on ${r ? "path A" : "path B"}`
       : spare ? `Drop here to put the block on path B at place ${s + 1}`
       : full ? `Empty: the preset has ${BLOCK_LIMIT} blocks, the most for both paths together; you can still drag a block here`
       : "Empty: pick a model to put here",
-    "aria-label": `${r ? "Path B" : "Path A"} slot ${s + 1}: ${m ? m.name + (b.enabled ? "" : ", bypassed") : taken ? "used on the other path" : full ? "empty, preset full" : "empty"}`,
+    "aria-label": `${r ? "Path B" : "Path A"} slot ${s + 1}: ${m ? name + (b.enabled ? "" : ", bypassed") : taken ? "used on the other path" : full ? "empty, preset full" : "empty"}`,
     "aria-hidden": taken || spare ? "true" : null, tabindex: taken || spare ? "-1" : null,
     "aria-pressed": sel ? "true" : "false",
     draggable: m ? "true" : "false",
@@ -1033,7 +1135,29 @@ function renderSlot(b, r, s) {
     el("span", { class: "tile" }, icon(m.group),
       b.stereo ? el("span", { class: "stereo" }, "ST") : null,
       b.fs ? el("span", { class: "fs" }, `FS${b.fs}`) : null),
-    el("span", { class: "nm" }, m.name));
+    el("span", { class: "nm" }, name));
+}
+
+// Update shared chain captions while typing, without replacing the focused input
+// (which must keep a trailing space while the next word is being entered).
+function refreshFsChainLabels(f) {
+  state.rows.forEach((row, r) => row.forEach((b, s) => {
+    if (!b || b.fs !== f) return;
+    const cell = document.getElementById(`slot-${r}-${s}`);
+    if (!cell) return;
+    const name = blockDisplayName(b);
+    cell.querySelector(".nm").textContent = name;
+    cell.setAttribute("title", `${name}${b.enabled ? "" : " (bypassed)"}`);
+    cell.setAttribute("aria-label", `${r ? "Path B" : "Path A"} slot ${s + 1}: ${name}${b.enabled ? "" : ", bypassed"}`);
+  }));
+  if (!state.sel.flow) {
+    const { row, slot } = state.sel, b = state.rows[row][slot];
+    if (b && b.fs === f) {
+      const title = document.querySelector(".editor .ed-title .title"), sub = document.querySelector(".editor .ed-title .sub");
+      if (title) title.textContent = blockDisplayName(b);
+      if (sub) sub.textContent = blockEditorDetail(b, row, slot);
+    }
+  }
 }
 
 function renderBrowser() {
@@ -1106,9 +1230,8 @@ function renderEditor() {
   const head = el("div", { class: "ed-head" },
     el("span", { class: "ed-icon" }, icon(m.group, 24)),
     el("div", { class: "ed-title" },
-      el("span", { class: "title" }, m.name),
-      el("span", { class: "sub" }, `${where} · ${m.group} · ${m.fw && m.fw.build ? "added by this repo's firmware" : m.id} · ≈ ${blockLoad(b).toFixed(1)}% DSP` +
-        (isOverlay(b) ? ` · overlay effect: +${OVERLAY_SWAP}% with another overlay in the preset` : ""))));
+      el("span", { class: "title" }, blockDisplayName(b)),
+      el("span", { class: "sub" }, blockEditorDetail(b, row, slot))));
   if (canStereo(m) && canMono(m)) {
     head.append(el("button", { class: "pill", "aria-pressed": b.stereo ? "true" : "false",
       onclick: () => setStereo(b, !b.stereo) }, b.stereo ? "Stereo" : "Mono"));
@@ -1116,7 +1239,7 @@ function renderEditor() {
   head.append(el("button", { class: "btn small", title: row ? "Move it up to path A, at the same place" : "Move it down to path B, the parallel path, at the same place (or drag it below the line)",
     onclick: () => moveBlock(row, slot, 1 - row, slot) }, row ? "↑ Path A" : "↓ Path B"));
   head.append(
-    el("button", { class: "btn small", title: "Back to the model's defaults", onclick: () => { state.rows[row][slot] = { ...newBlock(m), enabled: b.enabled, stereo: b.stereo, fs: b.fs, snap: b.snap, snapBypass: b.snapBypass, midiCC: b.midiCC }; render(); } }, "Reset"),
+    el("button", { class: "btn small", title: "Back to the model's defaults", onclick: () => { state.rows[row][slot] = { ...newBlock(m), enabled: b.enabled, stereo: b.stereo, fs: b.fs, fsEntry: b.fsEntry, snap: b.snap, snapBypass: b.snapBypass, midiCC: b.midiCC }; render(); } }, "Reset"),
     el("button", { class: "btn small", title: "Copy this block (Ctrl/Cmd-C), to paste in another place or preset", onclick: copySelected }, "Copy"),
     ui.clip ? el("button", { class: "btn small", title: `Replace this block with the copied ${byId[ui.clip.model] ? byId[ui.clip.model].name : "block"} (Ctrl/Cmd-V)`, onclick: pasteHere }, "Paste") : null,
     el("button", { class: "btn small danger", onclick: () => removeSelected() }, "Remove"),
@@ -1132,11 +1255,23 @@ function renderEditor() {
       onclick: () => { b.snapBypass = b.snapBypass === false; if (b.snapBypass === false) b.snap = Array(NSNAP).fill(!!b.enabled); render(); } },
       b.snapBypass !== false ? "Snapshots: yes" : "Snapshots: no (same in all)"),
     el("label", { for: "fsSel" }, "Footswitch",
-      el("select", { id: "fsSel", onchange: e => { b.fs = +e.target.value || null; render(); } },
+      el("select", { id: "fsSel", onchange: e => { assignFs(b, +e.target.value); render(); } },
         [0, 1, 2, 3, 4, 5, 6].map(n => el("option", { value: n, selected: (b.fs || 0) === n }, n ? `FS${n}` : "None")))),
     el("label", { for: "midiBypass" }, "MIDI CC",
       el("input", { id: "midiBypass", class: "mini", type: "number", min: 0, max: 127, placeholder: "off", value: b.midiCC ?? "",
         oninput: e => { const v = e.target.value; b.midiCC = v === "" ? null : Math.max(0, Math.min(127, Math.round(+v))); save(); } }))));
+  if (b.fs) panel.append(el("div", { class: "fs-label" },
+    el("label", { for: "fsLabel" }, "FS Label"),
+    el("input", { id: "fsLabel", type: "text", maxlength: "16", value: fsLabelValue(b.fs), placeholder: m.name.slice(0, 16),
+      "aria-describedby": "fsLabelHint", oninput: e => { e.target.value = cleanFsLabel(e.target.value, false); setFsLabel(b.fs, e.target.value); refreshFsChainLabels(b.fs); },
+      onchange: e => { setFsLabel(b.fs, e.target.value); render(); } }),
+    el("label", { for: "fsColor" }, "FS LED Color"),
+    el("select", { id: "fsColor", onchange: e => { setFsColor(b.fs, +e.target.value); render(); } },
+      FS_COLOURS.map(([name], n) => el("option", { value: n, selected: fsColorValue(b.fs) === n }, name))),
+    el("span", { class: "fs-colour-swatch", "aria-hidden": "true",
+      style: `background:${FS_COLOURS[fsColorValue(b.fs)]?.[1] || "transparent"}` }),
+    el("span", { id: "fsLabelHint", class: "hint" },
+      `FS${b.fs}: shared label (up to 16 printable ASCII characters) and LED color. Blank label / Auto color use defaults.`)));
   let params = m.params.filter(p => !p.symbolicID.match(/^@(enabled|stereo)$/) && (b.stereo || !p["stereo-only"]));
   if (isShortLooper(b)) {
     const keep = looperKnobs(b);
@@ -1251,7 +1386,11 @@ function renderCtl(b, p, id) {
       b.ctl ||= {};
       if (!src) delete b.ctl[sid];
       else if (src === "snapshots") b.ctl[sid] = { src, vals: Array(NSNAP).fill(cur()) };
-      else b.ctl[sid] = { src, min: isBool ? false : p.min, max: isBool ? true : paramMax(p, b.stereo), cc: src === "midi" ? 1 : undefined };
+      else {
+        const fsEntry = src.startsWith("fs") ? (c && c.src === src ? c.fsEntry : inheritedFsEntry(+src.slice(2))) : undefined;
+        b.ctl[sid] = { src, min: isBool ? false : p.min, max: isBool ? true : paramMax(p, b.stereo), cc: src === "midi" ? 1 : undefined };
+        if (fsEntry) b.ctl[sid].fsEntry = fsEntry;
+      }
       render();
     } }, CTL_SOURCES.map(([k, l]) => el("option", { value: k, selected: (c ? c.src : "") === k }, l)));
   const row = el("div", { class: "ctl" }, sel);
@@ -1344,6 +1483,8 @@ function pasteHere() {
   if (!m) { toast(`The copied block isn't in the ${BUILDS[state.build]}.`); return; }
   const b = JSON.parse(JSON.stringify(ui.clip));
   delete b.fs; delete b.midiCC;
+  delete b.fsEntry;
+  for (const c of Object.values(b.ctl || {})) delete c.fsEntry;
   const old = state.rows[row][slot];
   if (old && !confirm(`Replace ${byId[old.model] ? byId[old.model].name : "this block"} with the copied ${m.name}?`)) return;
   const why = fitProblem(b, row, slot);
@@ -1431,6 +1572,8 @@ function setStereo(b, stereo) {
   render();
 }
 function emptyEditor() {
+  state.fsLabels = {};
+  state.fsColors = {};
   state.rows = emptyRows(dev().rows); state.split = 1; state.merge = 10; state.snaps = defaultSnaps(); state.splitBlock = defaultFlow("split"); state.mergeBlock = defaultFlow("merge"); state.cmds = []; state.sel = { row: 0, slot: 0 }; state.unitSlot = null;
 }
 function clearAll() {
@@ -1723,6 +1866,7 @@ function hlxType(m) {
 }
 function buildHlx() {
   const t = hlxFrame(state.name || "New Preset"), dsp = t.data.tone.dsp0;
+  const switches = {};
   if (state.rows[1].some(Boolean)) { dsp.split["@position"] = state.split - 1; dsp.join["@position"] = state.merge - 2; }
   let n = 0;
   state.rows.forEach((row, r) => row.forEach((b, pos) => {
@@ -1737,8 +1881,19 @@ function buildHlx() {
       if (p.symbolicID === "DryThru" || p.symbolicID === "Trails") o["@trails"] = !!v;
       o[p.symbolicID === "@mic" ? "Mic" : p.symbolicID] = v;
     }
-    dsp["block" + n++] = o;
+    const key = "block" + n++;
+    dsp[key] = o;
+    if (b.fs) {
+      const saved = fsEntryFor(b.fs, b.fsEntry, m.name.slice(0, 16));
+      const fs = { "@fs_index": b.fs, "@fs_label": saved.label,
+        "@fs_enabled": !!b.enabled, "@fs_momentary": !!saved[12], "@fs_primary": saved.primary !== false };
+      if (saved[13] && saved.custom) fs["@fs_customlabel"] = saved.custom;
+      if (saved[15]) fs["@fs_customcolor"] = saved[16];
+      fs["@fs_ledcolor"] = typeof saved.led === "number" && saved.enabled === !!b.enabled ? saved.led : PRESET.led(fwTable()[name]?.[4], !!b.enabled);
+      switches[key] = fs;
+    }
   }));
+  t.data.tone.footswitch = { dsp0: switches };
   return t;
 }
 function exportHlx() {
@@ -1751,6 +1906,8 @@ function exportHlx() {
   toast("Exported as .hlx.");
 }
 function importHlx(j, fileName) {
+  state.fsLabels = {};
+  state.fsColors = {};
   const otherDevice = j.data.device !== HLX_DEVICE;
   state.name = (j.data.meta && j.data.meta.name) || fileName.replace(/\.hlx$/i, "");
   state.rows = emptyRows(2);
@@ -1767,9 +1924,9 @@ function importHlx(j, fileName) {
     state[kind + "Block"] = fb;
   }
   let skipped = 0, unknown = 0;
-  const blocks = Object.entries(dsp).filter(([k]) => /^block\d+$/.test(k)).map(([, b]) => b)
-    .sort((a, b) => (a["@position"] ?? 0) - (b["@position"] ?? 0));
-  for (const blk of blocks) {
+  const blocks = Object.entries(dsp).filter(([k]) => /^block\d+$/.test(k))
+    .sort(([, a], [, b]) => (a["@position"] ?? 0) - (b["@position"] ?? 0));
+  for (const [key, blk] of blocks) {
     const id = String(blk["@model"] || ""), stereo = !!blk["@stereo"], ms = stereo ? "Stereo" : "Mono";
     const fname = [id + ms, id.replace(/(V\d+)$/, ms + "$1"), id].find(c => byFw[c]);
     const m = fname && byFw[fname];
@@ -1781,6 +1938,16 @@ function importHlx(j, fileName) {
     b.enabled = blk["@enabled"] !== false;
     b.snap = Array(NSNAP).fill(b.enabled);
     if (blk["@no_snapshot_bypass"] === true) b.snapBypass = false;
+    const fs = tone.footswitch?.dsp0?.[key];
+    if (fs && Number.isInteger(fs["@fs_index"]) && fs["@fs_index"] >= 1 && fs["@fs_index"] <= 6) {
+      b.fs = fs["@fs_index"];
+      const custom = typeof fs["@fs_customlabel"] === "string" ? fs["@fs_customlabel"] : "";
+      const colour = fs["@fs_customcolor"], customColour = Number.isInteger(colour) && colour >= 1 && colour <= 11;
+      b.fsEntry = { label: fs["@fs_label"] || m.name.slice(0, 16), custom,
+        12: !!fs["@fs_momentary"], 13: !!custom, 15: customColour,
+        16: customColour ? colour : 0, primary: fs["@fs_primary"] !== false,
+        led: fs["@fs_ledcolor"], enabled: fs["@fs_enabled"] ?? b.enabled };
+    }
     for (const [k, v] of Object.entries(blk)) {
       if (k.startsWith("@") && k !== "@trails") continue;
       const p = m.params.find(q => q.symbolicID === k) || m.params.find(q => normKnob(q.symbolicID) === normKnob(k))
@@ -1851,7 +2018,7 @@ function buildSpec() {
     if (!name) { problems.push(`${m ? m.name : b.model} (${r ? "path B" : "path A"} slot ${s + 1}) isn't in the ${BUILDS[state.build]}`); return; }
     const fwm = fwTable()[name];
     const blk = { pos: (r ? 12 : 1) + s, model: name, values: fwValues(m, b, fwm), on: !!b.enabled };
-    if (b.fs) { blk.footswitch = b.fs; blk.label = m.name.slice(0, 16); }
+    if (b.fs) { blk.footswitch = b.fs; blk.label = m.name.slice(0, 16); blk.fs_entry = fsEntryFor(b.fs, b.fsEntry, blk.label); }
     if (b.midiCC != null) blk.midi_bypass = b.midiCC;
     if (b.snapBypass === false) blk.snapshot_bypass = false;
     else states[blk.pos] = snapOf(b).map(Boolean);
@@ -1861,6 +2028,7 @@ function buildSpec() {
       if (c.src === "snapshots") knobs.push({ pos: blk.pos, knob, values: c.vals.slice() });
       else {
         const ctl = { pos: blk.pos, knob, source: c.src, min: c.min, max: c.max, label: p.name.slice(0, 16) };
+        if (c.src.startsWith("fs")) ctl.fs_entry = fsEntryFor(+c.src.slice(2), c.fsEntry, ctl.label);
         if (c.src === "midi") ctl.cc = c.cc;
         controls.push(ctl);
       }
@@ -1868,14 +2036,16 @@ function buildSpec() {
     blocks.push(blk);
   }));
   const snapshots = { current: state.snaps.cur + 1, names: state.snaps.names.map((n, k) => (n || `SNAPSHOT ${k + 1}`).slice(0, 10)), states, knobs };
-  const commands = (state.cmds || []).filter(c => c.type).map(c => ({ source: c.src, type: c.type, values: c.vals.map(v => v.slice()) }));
+  const commands = (state.cmds || []).filter(c => c.type).map(c => ({ source: c.src, type: c.type, values: c.vals.map(v => v.slice()),
+    fs_entry: c.src >= 6 && c.src <= 11 ? fsEntryFor(c.src - 5, c.fsEntry, PRESET.commandLabel(c.type)) : undefined }));
   for (const c of commands) {
     const f = c.source - 5;
     if (f >= 1 && f <= 6 && (blocks.some(b => b.footswitch === f) || controls.some(k => k.source === "fs" + f)))
       problems.push(`Footswitch ${f} has a block or knob and a Command Center command: the unit wants a command on a switch of its own`);
   }
   return { spec: { name: state.name || "New Preset", split: state.split, merge: state.merge,
-    split_values: flowValues("split"), merge_values: flowValues("merge"), blocks, snapshots, controls, commands }, problems };
+    split_values: flowValues("split"), merge_values: flowValues("merge"), blocks, snapshots, controls, commands,
+    footswitch_labels: { ...state.fsLabels }, footswitch_colors: { ...state.fsColors } }, problems };
 }
 function loadFromBlob(blob) {
   const body = PRESET.parse(blob).body, t = fwTable(), byPid = {};
@@ -1903,7 +2073,12 @@ function loadFromBlob(blob) {
     });
     if (vals.length > params.length && "@trails" in b.values) b.values["@trails"] = !!vals[params.length];
     if (vals.length > params.length && "@mic" in b.values) b.values["@mic"] = Math.round(+vals[params.length] || 0);
-    (body[3][8] || []).forEach((sw, j) => (sw || []).forEach(e => { if (e[11][0] === 1 && e[11][8] === pos) b.fs = j + 1; }));
+    (body[3][8] || []).forEach((sw, j) => (sw || []).forEach(e => {
+      if (e[11][0] === 1 && e[11][8] === pos) {
+        b.fs = j + 1;
+        b.fsEntry = readFsEntry(e);
+      }
+    }));
     b.snap = snaps.slice(0, NSNAP).map(sn => { const x = sn[3] && sn[3][pos]; return Array.isArray(x) && typeof x[1] === "boolean" ? x[1] : b.enabled; });
     while (b.snap.length < NSNAP) b.snap.push(b.enabled);
     if (Array.isArray(sb) && sb[pos] === false) b.snapBypass = false;
@@ -1928,10 +2103,16 @@ function loadFromBlob(blob) {
       b.values[p.symbolicID] = vals[cur] ?? b.values[p.symbolicID];
     } else {
       b.ctl[p.symbolicID] = { src: srcName[src], min: conv(c[2]), max: conv(c[3]), cc: src === 9 ? c[1] : undefined };
+      if (src >= 3 && src <= 8) {
+        const entry = ((body[3][8] || [])[src - 3] || []).find(x => x[11][0] === 2 && x[11][8] === c[5] && x[11][9] && x[11][9][29] === ki);
+        if (entry) b.ctl[p.symbolicID].fsEntry = readFsEntry(entry);
+      }
     }
   }));
   const txt = x => (x instanceof Uint8Array ? new TextDecoder().decode(x) : x && x.bytes ? new TextDecoder().decode(x.bytes) : String(x ?? "")).replace(/\0[\s\S]*$/, "");
   state.snaps = { names: Array.from({ length: NSNAP }, (_, k) => (snaps[k] && txt(snaps[k][4])) || `SNAPSHOT ${k + 1}`), cur: Math.min(NSNAP - 1, cur) };
+  state.fsLabels = {};
+  state.fsColors = {};
   state.rows = rows;
   state.cmds = [];
   const sec = body[2], plainNum = x => (x && typeof x === "object" && "v" in x) ? x.v : x;
@@ -1941,7 +2122,10 @@ function loadFromBlob(blob) {
       if (!(src >= 0 && src < CC_SOURCES.length) || !sec[0][src]) continue;
       const vals = snaps.slice(0, NSNAP).map(sn => { const x = (sn[1] || []).find(y => y && y[0] === src); return (x ? x[2] : sec[1][src]).map(v => Math.round(+plainNum(v) || 0)); });
       while (vals.length < NSNAP) vals.push(vals[0].slice());
-      state.cmds.push({ src, type: +plainNum(sec[0][src]), vals });
+      const command = { src, type: +plainNum(sec[0][src]), vals };
+      const entry = src >= 6 && src <= 11 && ((body[3][8] || [])[src - 6] || []).find(x => x[11][0] === 3);
+      if (entry) command.fsEntry = readFsEntry(entry);
+      state.cmds.push(command);
     }
   const sp = body[0][22][11], mg = body[0][22][21];
   const where = (x, k) => x && x[20] && x[20][k] && x[20][k][13];
@@ -1978,7 +2162,7 @@ async function loadIrList() {
 const slotLabel = n => `${Math.floor(n / 4) + 1}${"ABCD"[n % 4]}`;
 const unitSession = fn => FLASHER.irSession({ usb: navigator.usb, log: () => {} }, fn);
 // what the editor holds, to tell whether opening another preset would lose changes
-const editorSig = () => JSON.stringify([state.name, state.build, state.rows, state.snaps, state.split, state.merge, state.splitBlock, state.mergeBlock, state.cmds]);
+const editorSig = () => JSON.stringify([state.name, state.build, state.rows, state.snaps, state.split, state.merge, state.splitBlock, state.mergeBlock, state.cmds, state.fsLabels, state.fsColors]);
 
 // ---------- the unit's presets: click one and the unit switches to it, and the editor opens it ----------
 async function unitPresets() {
@@ -2268,6 +2452,6 @@ async function forgetFirmware() {
   }
 })();
 </script>
-<script src="live.js"></script>
+<script src="live.js?v=20261228d"></script>
 </body>
 </html>
