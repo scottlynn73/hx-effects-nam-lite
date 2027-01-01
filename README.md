@@ -341,6 +341,11 @@ Custom footswitch labels and LED colours in the preset builder are the work of
 9](https://github.com/scottlynn73/hx-effects-nam-lite/pull/9)). Thank you for working out HX Edit's Customize fields
 and adding them.
 
+USB audio (`build.py … --with usbaudio`: the HX Effects as an 8-channel USB recording interface, no driver needed) is
+the work of **[Bret Barkley](https://github.com/Bretley)** ([pull request
+8](https://github.com/scottlynn73/hx-effects-nam-lite/pull/8)), who also tracked down Bass Guy silencing the left
+output ([issue 11](https://github.com/scottlynn73/hx-effects-nam-lite/issues/11)). Thank you for both.
+
 The NAM audition page uses the [TONE3000](https://www.tone3000.com) API: the tones, captures and pictures are
 TONE3000's and their creators', loaded in your browser at the time and never stored in this repo or on its website.
 Thank you to TONE3000 for the API and to the creators for sharing their captures.
